@@ -1,0 +1,35 @@
+# Local builds and release archives
+/target/
+/dist/
+/release/
+*.exe
+*.dll
+*.pdb
+*.zip
+*.res
+
+# Personal runtime data and account credentials (never publish)
+/config/
+/profiles/
+/portable.flag
+**/xbox-tokens.json
+**/settings.json
+**/app.ron
+*.log
+*.bak
+*.tmp
+*.pfx
+*.p12
+*.key
+*.pem
+*.cer
+.env
+.env.*
+
+# Local editors and caches
+.idea/
+.vscode/
+__pycache__/
+Thumbs.db
+desktop.ini
+.DS_Store

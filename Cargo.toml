@@ -1,0 +1,60 @@
+[package]
+name = "xstreampad"
+version = "1.0.0"
+edition = "2021"
+description = "XStreamPad - XBOX Streaming & Mapping Control Pad: Xbox streaming + keyboard and mouse controller mapping"
+license = "CC-BY-NC-SA-4.0"
+repository = "https://github.com/Gordon-li-PCC/XStreamPad"
+
+[dependencies]
+eframe = { version = "0.37", default-features = false, features = ["glow", "default_fonts", "x11", "wayland", "persistence", "links", "clipboard"] }
+egui = "0.37"
+egui_glow = "0.37"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+webrtc = "0.17"
+bytes = "1"
+uuid = { version = "1", features = ["v4"] }
+directories = "6"
+anyhow = "1"
+log = "0.4"
+env_logger = "0.11"
+openh264 = "0.9"
+rfd = "0.18"
+url = "2"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+opus = "0.3"
+cpal = "0.18.2"
+
+[target.'cfg(windows)'.dependencies]
+# timeBeginPeriod(1): 1 ms timer resolution for the input loop (Windows defaults to ~15.6 ms).
+windows-sys = { version = "0.61", features = ["Win32_Media", "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_LibraryLoader", "Win32_System_Threading", "Win32_UI_Input", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
+# GPU video decoding: Media Foundation's H.264 decoder on D3D11 (src/hwdecode.rs).
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_System_LibraryLoader",
+    # 左右修饰键的底层键盘钩子（src/keys.rs）
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Media_MediaFoundation",
+    "Win32_System_Com",
+] }
+glow = "0.17"
+
+[dev-dependencies]
+# examples/relay.rs (diagnostic HTTP relay)
+tokio = { version = "1", features = ["net", "io-util"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true
+
+[profile.dev.package."*"]
+opt-level = 2
