@@ -30,13 +30,13 @@ XStreamPad（中文名：X流柄）是一款面向 Windows 的 Xbox 串流与键
 
 游戏画面在独立窗口中显示，主控制页保留连接状态和常驻键位表。按 **F8** 可在启用映射与挂起映射之间切换；挂起后释放键鼠，方便回到桌面操作。按 **F7** 可显示或隐藏串流画面中的操作表，主控制页上的键位表仍可随时查看。
 
-![XStreamPad 串流画面与主控制页：F8 挂起映射、常驻键位表和 F7 操作表](assets/screenshots/02-streaming-and-keymap.png)
+![XStreamPad 串流画面与主控制页：F8 挂起映射、常驻键位表和 F7 操作表](assets/screenshots/02-streaming-and-keymap-redacted.png)
 
 ### 映射反馈：看见每一次输入
 
 启用映射后，主控制页显示手柄按键反馈，方便检查键鼠输入是否触发了预期的手柄动作。右侧键位表同时列出基础按键、摇杆移动、慢走和组合键，便于边操作边核对。
 
-![XStreamPad 映射启用界面：手柄反馈与对应键位表](assets/screenshots/03-mapping-feedback.png)
+![XStreamPad 映射启用界面：手柄反馈与对应键位表](assets/screenshots/03-mapping-feedback-redacted.png)
 
 ### Keys 配置：按自己的习惯绑定
 
