@@ -135,6 +135,8 @@ pub struct Shared {
     pub rtt_ms: AtomicU32,
     /// 当前输入发送频率（Hz），可随时改。
     pub input_hz: AtomicU32,
+    /// Nonzero only for the local controller bridge. Never used to start Xbox sessions.
+    pub(crate) external_input_pid: AtomicU32,
     /// 关掉画面接收：只收输入，不解码不渲染。
     pub video_off: AtomicBool,
     /// 我们告诉主机的可接收带宽（REMB，bit/s）——主机编码器按它调码率。
@@ -171,6 +173,7 @@ impl Shared {
             video_packets: AtomicU64::new(0),
             rtt_ms: AtomicU32::new(0),
             input_hz: AtomicU32::new(120),
+            external_input_pid: AtomicU32::new(0),
             video_off: AtomicBool::new(false),
             remb_bps: AtomicU32::new(60_000_000),
             want_nv12: AtomicBool::new(false),
@@ -183,7 +186,9 @@ impl Shared {
     }
 
     pub fn stop(&self) {
-        let _ = self.stop_tx.send(true);
+        // Local output polls the value without a watch receiver. Persist shutdown
+        // even if no network session has subscribed (or already disconnected).
+        self.stop_tx.send_replace(true);
     }
 
     pub fn stopped(&self) -> bool {
@@ -256,7 +261,7 @@ impl Shared {
         self.input_timing.lock().unwrap().snapshot(Instant::now())
     }
 
-    fn handoff(&self, batch: Option<crate::input_timing::InputBatch>) {
+    pub(crate) fn handoff(&self, batch: Option<crate::input_timing::InputBatch>) {
         self.input_timing.lock().unwrap().handoff(batch, Instant::now());
     }
 
@@ -266,7 +271,7 @@ impl Shared {
         self.prepare_frame().0
     }
 
-    fn prepare_frame(&self) -> (PadFrame, Option<crate::input_timing::InputBatch>) {
+    pub(crate) fn prepare_frame(&self) -> (PadFrame, Option<crate::input_timing::InputBatch>) {
         let finder = self.finder.lock().unwrap();
         let mut mapper = self.mapper.lock().unwrap();
         if !self.mapping_enabled.load(Ordering::Acquire) {

@@ -3,7 +3,7 @@ use super::*;
 fn picture(app: &mut XStreamPadApp, events: Vec<egui::Event>, offset: Option<f32>) -> (egui::FullOutput, f32) {
     let ctx = app.ctx.clone();
     let mut actual = 0.0;
-    let output = ctx.run_ui(egui::RawInput {
+    let output = crate::test_frame(&ctx, egui::RawInput {
         screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO,
             vec2(1280.0, if offset.is_some() { 460.0 } else { 1500.0 }))),
         events, ..Default::default()
@@ -123,13 +123,13 @@ fn physical_side_buttons_select_the_correct_binding_and_recorder_matches_runtime
         draw_keys(&mut app, vec![event(false)]);
         let ctx = egui::Context::default(); let mut mapper = Mapper::new(app.profile().clone());
         let mut mods = Default::default();
-        let _ = ctx.run_ui(egui::RawInput { events: vec![event(true)], ..Default::default() }, |_ui| {
+        let _ = crate::test_frame(&ctx, egui::RawInput { events: vec![event(true)], ..Default::default() }, |_ui| {
             assert_eq!(next_input_event(&ctx).0.as_deref(), Some(code));
             feed_input_with_modifier_edges(&ctx, &mut mapper, true, &mut mods, 0.0, Some((0, 0)));
         });
         let frame = mapper.tick(0.0);
         assert!(frame.pressed(action)); assert!(!frame.pressed(opposite));
-        let _ = ctx.run_ui(egui::RawInput { events: vec![event(false)], ..Default::default() }, |_ui| {
+        let _ = crate::test_frame(&ctx, egui::RawInput { events: vec![event(false)], ..Default::default() }, |_ui| {
             feed_input_with_modifier_edges(&ctx, &mut mapper, true, &mut mods, 1.0, Some((0, 0)));
         });
         assert_eq!(mapper.tick(1.0), PadFrame::default());

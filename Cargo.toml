@@ -1,6 +1,6 @@
 [package]
 name = "xstreampad"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2021"
 description = "XStreamPad - XBOX Streaming & Mapping Control Pad: Xbox streaming + keyboard and mouse controller mapping"
 license = "CC-BY-NC-SA-4.0"
@@ -29,8 +29,10 @@ opus = "0.3"
 cpal = "0.18.2"
 
 [target.'cfg(windows)'.dependencies]
+raw-window-handle = "0.6"
+wry = { version = "0.58.2", default-features = false, features = ["os-webview"] }
 # timeBeginPeriod(1): 1 ms timer resolution for the input loop (Windows defaults to ~15.6 ms).
-windows-sys = { version = "0.61", features = ["Win32_Media", "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_LibraryLoader", "Win32_System_Threading", "Win32_UI_Input", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61", features = ["Win32_Media", "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Security", "Win32_System_LibraryLoader", "Win32_System_Threading", "Win32_UI_Input", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell"] }
 # GPU video decoding: Media Foundation's H.264 decoder on D3D11 (src/hwdecode.rs).
 windows = { version = "0.62", features = [
     "Win32_Foundation",
@@ -57,4 +59,8 @@ codegen-units = 4
 strip = true
 
 [profile.dev.package."*"]
+opt-level = 2
+
+# Optimize the application input and video paths during real-console testing.
+[profile.dev.package.xstreampad]
 opt-level = 2

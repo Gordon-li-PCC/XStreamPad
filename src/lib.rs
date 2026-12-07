@@ -5,6 +5,7 @@ pub mod i18n;
 pub mod keys;
 mod native_input;
 mod input_timing;
+mod local_controller;
 pub mod vigem;
 pub mod audio;
 pub mod auth;
@@ -35,3 +36,16 @@ pub mod padview;
 pub mod theme;
 
 pub mod branding;
+
+mod desktop_cn;
+mod tutorial;
+pub use desktop_cn::tray::primary_instance;
+pub use desktop_cn::uninstall_test as uninstall_test_cn;
+
+/// Headless tests inspect widget output without installing a texture renderer.
+#[cfg(test)]
+fn test_frame(ctx: &egui::Context, input: egui::RawInput, draw: impl FnMut(&mut egui::Ui)) -> egui::FullOutput {
+    let mut out = ctx.run_ui(input, draw);
+    out.textures_delta.clear();
+    out
+}

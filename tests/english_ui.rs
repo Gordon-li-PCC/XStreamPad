@@ -21,7 +21,7 @@ fn english_covers_ui_labels_and_shipped_profiles_without_rewriting_them() {
     assert_eq!(i18n::t("My custom profile"), "My custom profile");
     for source in [include_str!("../src/app.rs"), include_str!("../src/theme.rs"),
                     include_str!("../src/keyboard.rs"), include_str!("../src/mouse_layout.rs"),
-                    include_str!("../src/support.rs")] {
+                    include_str!("../src/support.rs"), include_str!("../src/local_controller.rs")] {
         for tail in source.split("crate::i18n::t(").skip(1) {
             if !tail.starts_with('"') { continue; }
             let mut escaped = false;

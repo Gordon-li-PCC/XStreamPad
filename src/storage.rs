@@ -38,6 +38,10 @@ pub struct Settings {
     pub input_hz: u32,
     /// 低延迟键鼠模式：降低画质、关闭可选画面处理、提高输入频率。
     pub low_latency: bool,
+    /// Local virtual controller output; the other application owns the Xbox connection.
+    pub external_mapping: bool,
+    /// HDMI/capture-card viewing alongside direct Xbox input (TV mode only).
+    pub capture_card: bool,
     /// true = English UI.
     #[serde(default)]
     pub lang_en: bool,
@@ -66,6 +70,8 @@ impl Default for Settings {
             pc_sharpen_amount: 0.5,
             input_hz: 120,
             low_latency: false,
+            external_mapping: false,
+            capture_card: false,
             lang_en: false,
             show_hud: true,
             last_console: String::new(),
@@ -74,6 +80,12 @@ impl Default for Settings {
             console_platform: String::new(),
             plugin_accounts: Default::default(),
         }
+    }
+}
+
+impl Settings {
+    pub fn capture_card_active(&self) -> bool {
+        self.capture_card && self.last_mode == PlayMode::Tv && !self.external_mapping
     }
 }
 
@@ -231,6 +243,20 @@ impl Storage {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn capture_card_is_tv_only_and_does_not_override_the_local_route() {
+        let mut settings: super::Settings = serde_json::from_str("{}").unwrap();
+        assert!(!settings.external_mapping && !settings.capture_card_active());
+        settings.capture_card = true;
+        assert!(settings.capture_card_active());
+        settings.last_mode = super::PlayMode::Pc;
+        assert!(!settings.capture_card_active());
+        settings.last_mode = super::PlayMode::Tv;
+        settings.external_mapping = true;
+        assert!(!settings.capture_card_active());
+        let saved = serde_json::to_string(&settings).unwrap();
+        assert_eq!(serde_json::from_str::<super::Settings>(&saved).unwrap(), settings);
+    }
     use super::*;
 
     fn file_test_store() -> (PathBuf, Storage) {

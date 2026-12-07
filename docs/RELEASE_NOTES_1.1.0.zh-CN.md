@@ -2,9 +2,19 @@
 
 ## 发布状态
 
-截至 2026-12-08，1.1.0 已完成本地源码备份、release 构建与 Windows x64 分发包校验，尚未上传 GitHub Releases，完整源码也尚未同步至 `main`。当前公开下载仍为 1.0.0 正式版与 Veyra 联动预发行版；请以 [发行页面](https://github.com/Gordon-li-PCC/XStreamPad/releases) 的实际附件为准。
+1.1.0 于 2026-12-08 正式发布，已完成源码备份、release 构建与 Windows x64 分发包校验。`main` 已同步本版源码，`v1.1.0` 标签对应本次正式版。
 
-本文介绍 1.1.0 的行为。请勿将教程、单实例等新版说明理解为早期发行包已具备相同行为。
+- [1.1.0 正式版发行页面](https://github.com/Gordon-li-PCC/XStreamPad/releases/tag/v1.1.0)
+- [Windows x64 发行包](https://github.com/Gordon-li-PCC/XStreamPad/releases/download/v1.1.0/XStreamPad-1.1.0-windows-x64.zip)
+- [SHA256SUMS.txt](https://github.com/Gordon-li-PCC/XStreamPad/releases/download/v1.1.0/SHA256SUMS.txt)
+
+发行包 SHA-256：
+
+```text
+90204cf358f1c9dddec3bae272b8c24fc18c0de5449eff9edbc16224cc483569  XStreamPad-1.1.0-windows-x64.zip
+```
+
+本文介绍 1.1.0 的行为。教程、单实例等新版说明不代表早期发行包具备相同行为。
 
 ## 相比 1.0.0 的主要变化
 
@@ -56,4 +66,4 @@ Cargo 包版本、软件设置页、Windows 文件版本与产品版本统一为
 
 升级前请备份自己的配置。完整解压新包后再运行，不要仅替换一个 EXE。不要上传或转发包含微软登录令牌的个人 `config/`，分享软件请使用干净分发包。
 
-1.1.0 本地包沿用自签名测试证书并带时间戳，未取得 Windows 默认信任的公众代码签名；系统仍可能显示发布者或信誉提示。签名背景见 [签名说明](SIGNING.zh-CN.md)。
+1.1.0 Windows 发行包沿用自签名测试证书并带时间戳，未取得 Windows 默认信任的公众代码签名；系统仍可能显示发布者或信誉提示。签名背景见 [签名说明](SIGNING.zh-CN.md)。

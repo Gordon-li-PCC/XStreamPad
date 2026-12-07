@@ -380,7 +380,7 @@ mod tests {
         let mut hit = None;
         let mut seen = Vec::new();
         let frame = |events: Vec<egui::Event>, canvas: &mut Rect, hit: &mut Option<&'static str>, seen: &mut Vec<String>| {
-            let _ = ctx.run_ui(egui::RawInput { events,
+            let _ = crate::test_frame(&ctx, egui::RawInput { events,
                 screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(700.0, 800.0))), ..Default::default() }, |ui| {
                 egui::CentralPanel::default().show(ui, |ui| {
                     let codes = std::cell::RefCell::new(Vec::new());

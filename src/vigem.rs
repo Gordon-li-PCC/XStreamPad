@@ -11,7 +11,7 @@ use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
 type H = *mut c_void;
 
 #[repr(C)]
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, Debug, PartialEq)]
 pub struct XusbReport {
     pub w_buttons: u16,
     pub b_left_trigger: u8,
@@ -31,6 +31,49 @@ type FnTargetFree = unsafe extern "system" fn(H);
 type FnTargetAdd = unsafe extern "system" fn(H, H) -> u32;
 type FnTargetRemove = unsafe extern "system" fn(H, H) -> u32;
 type FnUpdate = unsafe extern "system" fn(H, H, XusbReport) -> u32;
+type FnUserIndex = unsafe extern "system" fn(H, H, *mut u32) -> u32;
+
+#[repr(C)]
+#[derive(Default)]
+struct XinputState {
+    packet: u32,
+    report: XusbReport,
+}
+
+type FnGetState = unsafe extern "system" fn(u32, *mut XinputState) -> u32;
+
+struct XinputProbe {
+    dll: windows_sys::Win32::Foundation::HMODULE,
+    get_state: FnGetState,
+}
+
+impl XinputProbe {
+    fn new() -> Option<Self> {
+        use windows_sys::Win32::{Foundation::FreeLibrary, System::LibraryLoader::{
+            GetProcAddress, LoadLibraryExW, LOAD_LIBRARY_SEARCH_SYSTEM32,
+        }};
+        let name: Vec<u16> = "xinput1_4.dll\0".encode_utf16().collect();
+        unsafe {
+            let dll = LoadLibraryExW(name.as_ptr(), std::ptr::null_mut(), LOAD_LIBRARY_SEARCH_SYSTEM32);
+            if dll.is_null() { return None; }
+            let Some(symbol) = GetProcAddress(dll, b"XInputGetState\0".as_ptr()) else {
+                FreeLibrary(dll);
+                return None;
+            };
+            Some(Self { dll, get_state: std::mem::transmute(symbol) })
+        }
+    }
+
+    fn neutral(&self, slot: u32) -> bool {
+        let mut state = XinputState::default();
+        (unsafe { (self.get_state)(slot, &mut state) == 0 })
+            && state.report == XusbReport::default()
+    }
+}
+
+impl Drop for XinputProbe {
+    fn drop(&mut self) { unsafe { windows_sys::Win32::Foundation::FreeLibrary(self.dll); } }
+}
 
 /// ViGEm 的成功值不是 0，而是 0x20000000（VIGEM_ERROR_NONE）。
 const VIGEM_OK: u32 = 0x2000_0000;
@@ -78,6 +121,9 @@ impl VirtualPad {
                 std::mem::transmute(sym(b"vigem_target_remove\0")?);
             let f_update: FnUpdate =
                 std::mem::transmute(sym(b"vigem_target_x360_update\0")?);
+            let f_user_index: FnUserIndex =
+                std::mem::transmute(sym(b"vigem_target_x360_get_user_index\0")?);
+            let probe = XinputProbe::new()?;
 
             let client = f_alloc();
             if client.is_null() {
@@ -103,7 +149,7 @@ impl VirtualPad {
                 f_free(client);
                 return None;
             }
-            Some(Self {
+            let pad = Self {
                 client,
                 target,
                 f_free,
@@ -112,14 +158,51 @@ impl VirtualPad {
                 f_target_remove,
                 f_update,
                 _dll: dll,
-            })
+            };
+            // Device enumeration and the first bus reports can race. Verify this
+            // target's actual XInput slot before announcing it is ready. Retries
+            // stay below the stick deadzone and never press a controller button.
+            if !pad.initialize_neutral(f_user_index, &probe) {
+                eprintln!("[vigem] 新建手柄未能确认归零");
+                return None;
+            }
+            Some(pad)
         }
+    }
+
+    fn initialize_neutral(&self, user_index: FnUserIndex, probe: &XinputProbe) -> bool {
+        use std::{thread::sleep, time::{Duration, Instant}};
+        let deadline = Instant::now() + Duration::from_millis(500);
+        let mut consecutive = 0;
+        while Instant::now() < deadline {
+            let mut slot = u32::MAX;
+            let indexed = unsafe { vigem_ok(user_index(self.client, self.target, &mut slot)) };
+            if self.try_update(XusbReport::default()).is_err() { return false; }
+            sleep(Duration::from_millis(10));
+            if indexed && slot < 4 && probe.neutral(slot) {
+                consecutive += 1;
+                if consecutive == 3 { return true; }
+            } else {
+                consecutive = 0;
+                if self.try_update(XusbReport { s_thumb_lx: 100, ..Default::default() }).is_err() {
+                    return false;
+                }
+                sleep(Duration::from_millis(10));
+                if self.try_update(XusbReport::default()).is_err() { return false; }
+            }
+        }
+        false
     }
 
     /// 发送一帧手柄状态（按键位图见 `XusbReport`）。
     pub fn update(&self, r: XusbReport) {
+        let _ = self.try_update(r);
+    }
+
+    pub(crate) fn try_update(&self, r: XusbReport) -> Result<(), u32> {
         unsafe {
-            let _ = (self.f_update)(self.client, self.target, r);
+            let result = (self.f_update)(self.client, self.target, r);
+            if vigem_ok(result) { Ok(()) } else { Err(result) }
         }
     }
 }
@@ -127,11 +210,23 @@ impl VirtualPad {
 impl Drop for VirtualPad {
     fn drop(&mut self) {
         unsafe {
+            let _ = (self.f_update)(self.client, self.target, XusbReport::default());
             let _ = (self.f_target_remove)(self.client, self.target);
             (self.f_target_free)(self.target);
             (self.f_disconnect)(self.client);
             (self.f_free)(self.client);
         }
+    }
+}
+
+pub(crate) fn report(frame: &crate::mapper::PadFrame) -> XusbReport {
+    let axis = |v: f32| (v.clamp(-1.0, 1.0) * 32767.0) as i16;
+    XusbReport {
+        w_buttons: xusb_buttons(frame.buttons),
+        b_left_trigger: (frame.lt.clamp(0.0, 1.0) * 255.0) as u8,
+        b_right_trigger: (frame.rt.clamp(0.0, 1.0) * 255.0) as u8,
+        s_thumb_lx: axis(frame.lx), s_thumb_ly: axis(-frame.ly),
+        s_thumb_rx: axis(frame.rx), s_thumb_ry: axis(-frame.ry),
     }
 }
 

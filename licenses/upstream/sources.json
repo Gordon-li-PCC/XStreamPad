@@ -197,5 +197,23 @@
       "file": "licenses/upstream/qnighy-yasna.rs/b7e65f9a4c31/LICENSE-APACHE",
       "url": "https://raw.githubusercontent.com/qnighy/yasna.rs/b7e65f9a4c317494cce2d18ea02b3d6eaaea7985/LICENSE-APACHE"
     }
+  ],
+  "webview2-com-0.39.1": [
+    {
+      "file": "licenses/upstream/wravery-webview2-rs/edc2caf88617/LICENSE",
+      "url": "https://raw.githubusercontent.com/wravery/webview2-rs/edc2caf886175ccaebe86078c9cfe1ae2a187328/LICENSE"
+    }
+  ],
+  "webview2-com-sys-0.39.1": [
+    {
+      "file": "licenses/upstream/wravery-webview2-rs/edc2caf88617/LICENSE",
+      "url": "https://raw.githubusercontent.com/wravery/webview2-rs/edc2caf886175ccaebe86078c9cfe1ae2a187328/LICENSE"
+    }
+  ],
+  "webview2-com-macros-0.8.1": [
+    {
+      "file": "licenses/upstream/wravery-webview2-rs/dffa41a8a46d/LICENSE",
+      "url": "https://raw.githubusercontent.com/wravery/webview2-rs/dffa41a8a46d3f5565eefbff2de57d38d399f158/LICENSE"
+    }
   ]
 }

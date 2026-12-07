@@ -11,7 +11,7 @@ SmartScreen 的应用/证书信誉与 UAC 的发布者提示不同。有效签�
 
 ## 当前程序
 
-本次 1.0.0 发行选择使用 `CN=Gordon-li-PCC` 的自签名代码签名证书。私钥保存在维护者的 Windows 个人证书存储中，不可导出；不放进源码或发行 ZIP，也不自动安装到受信任根或发布者存储。此签名不等于公共可信证书，Windows 的信任或信誉提醒仍可能出现。
+本次 1.1.0 发行选择使用 `CN=Gordon-li-PCC` 的自签名代码签名证书。私钥保存在维护者的 Windows 个人证书存储中，不可导出；不放进源码或发行 ZIP，也不自动安装到受信任根或发布者存储。此签名不等于公共可信证书，Windows 的信任或信誉提醒仍可能出现。
 
 如果蓝色的 Microsoft Defender SmartScreen 窗口显示“发布者未知”，不代表 EXE 一定没有签名。自签名的身份没有受信任证书机构背书，SmartScreen 仍可能这样显示；把 EXE 的公司名称改成 GitHub 用户名，也不会改变系统信任。可右键 `XStreamPad.exe` →“属性”→“数字签名”，检查是否存在 `Gordon-li-PCC` 签名及时间戳。若完全没有“数字签名”页，应检查是否打开了旧版或未签名文件。公众发行中要获得可验证的受信任发布者身份，需要受信任的代码签名证书；即使证书受信任，应用信誉提醒仍可能出现。
 
@@ -56,9 +56,9 @@ SmartScreen 的应用/证书信誉与 UAC 的发布者提示不同。有效签�
 在有 Windows SDK SignTool 的 Developer PowerShell 中，先使用发行方规定的方法导入/连接代码签名证书，然后执行：
 
 ```powershell
-.\tools\sign-release.ps1 -File ".\dist\XStreamPad-1.0.0-windows-x64\XStreamPad.exe" -CertificateThumbprint "YOUR_40_HEX_CERTIFICATE_THUMBPRINT"
-Get-AuthenticodeSignature ".\dist\XStreamPad-1.0.0-windows-x64\XStreamPad.exe"
-signtool verify /pa /v ".\dist\XStreamPad-1.0.0-windows-x64\XStreamPad.exe"
+.\tools\sign-release.ps1 -File ".\dist\XStreamPad-1.1.0-windows-x64\XStreamPad.exe" -CertificateThumbprint "YOUR_40_HEX_CERTIFICATE_THUMBPRINT"
+Get-AuthenticodeSignature ".\dist\XStreamPad-1.1.0-windows-x64\XStreamPad.exe"
+signtool verify /pa /v ".\dist\XStreamPad-1.1.0-windows-x64\XStreamPad.exe"
 ```
 
 也可以在打包时传 `-CertificateThumbprint`，脚本先签名，再计算 SHA-256。使用 SHA-256 文件摘要和 RFC 3161 时间戳；硬件密钥/云签名服务可能需要其专用签名命令。
@@ -69,7 +69,7 @@ signtool verify /pa /v ".\dist\XStreamPad-1.0.0-windows-x64\XStreamPad.exe"
 
 ```powershell
 $testCodeSigningCert = New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=XStreamPad Local Test" -CertStoreLocation "Cert:\CurrentUser\My"
-.\tools\sign-release.ps1 -File ".\dist\XStreamPad-1.0.0-windows-x64\XStreamPad.exe" -CertificateThumbprint $testCodeSigningCert.Thumbprint
+.\tools\sign-release.ps1 -File ".\dist\XStreamPad-1.1.0-windows-x64\XStreamPad.exe" -CertificateThumbprint $testCodeSigningCert.Thumbprint
 ```
 
 未配置信任时，Windows 验证可能为 NotTrusted，这是自签证书的预期区别。不要把私钥、PFX、密码或测试证书提交 GitHub，也不要把测试签名当作面向所有用户的可信发布签名。

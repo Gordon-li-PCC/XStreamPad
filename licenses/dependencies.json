@@ -1,6 +1,6 @@
 {
   "target": "x86_64-pc-windows-msvc",
-  "cargoLockSha256": "4dc64cc2ec12401373229c83998911624d195257f27c4dc7982133ef04d98932",
+  "cargoLockSha256": "2999d247de6ef69365489fd399ff5be60c949efab875e679c2c4e3a5b371aee6",
   "packages": [
     {
       "name": "accesskit",
@@ -593,6 +593,16 @@
       "licenseFiles": [
         "licenses/rust/const-oid-0.10.3/LICENSE-APACHE",
         "licenses/rust/const-oid-0.10.3/LICENSE-MIT"
+      ]
+    },
+    {
+      "name": "cookie",
+      "version": "0.18.3",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/SergioBenitez/cookie-rs",
+      "licenseFiles": [
+        "licenses/rust/cookie-0.18.3/LICENSE-APACHE",
+        "licenses/rust/cookie-0.18.3/LICENSE-MIT"
       ]
     },
     {
@@ -3715,6 +3725,33 @@
       ]
     },
     {
+      "name": "webview2-com",
+      "version": "0.39.1",
+      "license": "MIT",
+      "repository": "https://github.com/wravery/webview2-rs",
+      "licenseFiles": [
+        "licenses/upstream/wravery-webview2-rs/edc2caf88617/LICENSE"
+      ]
+    },
+    {
+      "name": "webview2-com-macros",
+      "version": "0.8.1",
+      "license": "MIT",
+      "repository": "https://github.com/wravery/webview2-rs",
+      "licenseFiles": [
+        "licenses/upstream/wravery-webview2-rs/dffa41a8a46d/LICENSE"
+      ]
+    },
+    {
+      "name": "webview2-com-sys",
+      "version": "0.39.1",
+      "license": "MIT",
+      "repository": "https://github.com/wravery/webview2-rs",
+      "licenseFiles": [
+        "licenses/upstream/wravery-webview2-rs/edc2caf88617/LICENSE"
+      ]
+    },
+    {
       "name": "weezl",
       "version": "0.1.12",
       "license": "MIT OR Apache-2.0",
@@ -3957,6 +3994,16 @@
       ]
     },
     {
+      "name": "windows-version",
+      "version": "0.1.7",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/microsoft/windows-rs",
+      "licenseFiles": [
+        "licenses/rust/windows-version-0.1.7/license-apache-2.0",
+        "licenses/rust/windows-version-0.1.7/license-mit"
+      ]
+    },
+    {
       "name": "windows_x86_64_msvc",
       "version": "0.52.6",
       "license": "MIT OR Apache-2.0",
@@ -3992,6 +4039,18 @@
       "repository": "https://github.com/unicode-org/icu4x",
       "licenseFiles": [
         "licenses/rust/writeable-0.6.4/LICENSE"
+      ]
+    },
+    {
+      "name": "wry",
+      "version": "0.58.2",
+      "license": "Apache-2.0 OR MIT",
+      "repository": "https://github.com/tauri-apps/wry",
+      "licenseFiles": [
+        "licenses/rust/wry-0.58.2/.license_template",
+        "licenses/rust/wry-0.58.2/LICENSE-APACHE",
+        "licenses/rust/wry-0.58.2/LICENSE-MIT",
+        "licenses/rust/wry-0.58.2/LICENSE.spdx"
       ]
     },
     {

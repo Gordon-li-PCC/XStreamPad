@@ -4,7 +4,7 @@ use std::{collections::VecDeque, sync::{Arc, Mutex, atomic::{AtomicBool, Orderin
 use crate::stream::Shared;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) enum Command { Hotkey(egui::Key), FocusLost }
+pub(crate) enum Command { Hotkey(egui::Key), FocusLost, BridgeChanged }
 
 pub(crate) struct NativeInput {
     stop: Arc<AtomicBool>,
@@ -47,10 +47,22 @@ impl NativeInput {
     }
     fn shutdown(&mut self) {
         self.stop.store(true, Ordering::Release);
-        if let Some(thread) = self.thread.take() { let _ = thread.join(); }
+        if let Some(thread) = self.thread.take() {
+            #[cfg(windows)] win::join_worker(thread);
+            #[cfg(not(windows))] { let _=thread.join(); }
+        }
     }
 }
 impl Drop for NativeInput { fn drop(&mut self) { self.shutdown(); } }
+
+pub(crate) fn veyra_window() -> Option<(u32, usize)> {
+    #[cfg(windows)] { win::veyra_window() }
+    #[cfg(not(windows))] { None }
+}
+pub(crate) fn focus_veyra(pid: u32) -> bool {
+    #[cfg(windows)] { win::focus_veyra(pid) }
+    #[cfg(not(windows))] { let _ = pid; false }
+}
 
 /// Physical positions, matching egui's profile input codes regardless of keyboard layout.
 fn keyboard_code(scan: u16, flags: u16, vk: u16) -> Option<&'static str> {
@@ -94,6 +106,10 @@ fn hotkey(code: &str) -> Option<egui::Key> {
         "F8" => egui::Key::F8, "F11" => egui::Key::F11, _ => return None })
 }
 
+#[cfg(all(windows,test))]
+#[path="native_input_background_test.rs"]
+mod background_test;
+
 const MOUSE_BUTTONS: [(u16, u16, &str); 5] = [
     (1,2,"Mouse0"), (4,8,"Mouse2"), (16,32,"Mouse1"), (64,128,"Mouse3"), (256,512,"Mouse4"),
 ];
@@ -102,12 +118,23 @@ const MOUSE_BUTTONS: [(u16, u16, &str); 5] = [
 mod win {
     use super::*;
     use std::{collections::HashSet, mem::size_of, ptr::{null, null_mut}, time::Instant};
-    use windows_sys::{core::w, Win32::{Foundation::*, System::LibraryLoader::GetModuleHandleW,
+    use windows_sys::{core::w, Win32::{Foundation::*, Graphics::Gdi::ClientToScreen, System::{LibraryLoader::GetModuleHandleW, Threading::*},
         UI::{Input::{*, KeyboardAndMouse::{GetAsyncKeyState,MapVirtualKeyW,MAPVK_VK_TO_VSC_EX}}, WindowsAndMessaging::*}}};
+
+    pub(super) fn join_worker(thread: std::thread::JoinHandle<()>) { unsafe {
+        // A Windows hook can be waiting for a synchronous message to the owner.
+        // Service sent messages while joining, without removing queued UI events.
+        while !thread.is_finished() {
+            let mut msg=MSG::default();
+            PeekMessageW(&mut msg,null_mut(),0,0,PM_NOREMOVE);
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        let _=thread.join();
+    } }
 
     struct Registration { hwnd: HWND, original: Vec<RAWINPUTDEVICE> }
     impl Registration {
-        unsafe fn new() -> Result<Self, String> {
+        unsafe fn new(mouse_only: bool) -> Result<Self, String> {
             let mut n = 0;
             let size = size_of::<RAWINPUTDEVICE>() as u32;
             if GetRegisteredRawInputDevices(null_mut(), &mut n, size) == u32::MAX {
@@ -123,9 +150,19 @@ mod win {
                 HWND_MESSAGE, null_mut(), GetModuleHandleW(null()), null());
             if hwnd.is_null() { return Err(std::io::Error::last_os_error().to_string()); }
             let guard = Self { hwnd, original };
-            let devices = [2,6].map(|us_usage| RAWINPUTDEVICE { usUsagePage:1, usUsage: us_usage,
-                dwFlags: RIDEV_INPUTSINK, hwndTarget: hwnd });
-            if RegisterRawInputDevices(devices.as_ptr(), 2, size) == 0 {
+            if mouse_only {
+                // Keyboard hooks own this route. Suspend winit's existing raw
+                // keyboard registration too, and restore it with the session.
+                let keyboard=RAWINPUTDEVICE {usUsagePage:1,usUsage:6,
+                    dwFlags:RIDEV_REMOVE,hwndTarget:null_mut()};
+                if RegisterRawInputDevices(&keyboard,1,size)==0 {
+                    return Err(std::io::Error::last_os_error().to_string());
+                }
+            }
+            let usages: &[u16] = if mouse_only { &[2] } else { &[2,6] };
+            let devices: Vec<_> = usages.iter().map(|&us_usage| RAWINPUTDEVICE { usUsagePage:1, usUsage: us_usage,
+                dwFlags: RIDEV_INPUTSINK, hwndTarget: hwnd }).collect();
+            if RegisterRawInputDevices(devices.as_ptr(), devices.len() as u32, size) == 0 {
                 return Err(std::io::Error::last_os_error().to_string());
             }
             Ok(guard)
@@ -136,6 +173,8 @@ mod win {
             let remove = [2,6].map(|us_usage| RAWINPUTDEVICE { usUsagePage:1, usUsage: us_usage,
                 dwFlags:RIDEV_REMOVE, hwndTarget:null_mut() });
             RegisterRawInputDevices(remove.as_ptr(),2,size_of::<RAWINPUTDEVICE>() as u32);
+            // The owner may already have destroyed a viewport during app shutdown.
+            self.original.retain(|d|d.hwndTarget.is_null() || IsWindow(d.hwndTarget)!=0);
             if !self.original.is_empty() && RegisterRawInputDevices(self.original.as_ptr(),
                 self.original.len() as u32,size_of::<RAWINPUTDEVICE>() as u32) == 0 {
                 log::error!("Could not restore window input registrations: {}",std::io::Error::last_os_error());
@@ -147,6 +186,198 @@ mod win {
         let mut pid = 0; let hwnd = GetForegroundWindow();
         !hwnd.is_null() && { GetWindowThreadProcessId(hwnd, &mut pid); pid == std::process::id() }
     }
+    unsafe fn foreground_pid() -> u32 {
+        let mut pid = 0;
+        GetWindowThreadProcessId(GetForegroundWindow(), &mut pid);
+        pid
+    }
+    unsafe fn input_foreground(shared: &Shared) -> bool {
+        let target = shared.external_input_pid.load(Ordering::Acquire);
+        if target == 0 { foreground_is_app() } else { foreground_pid() == target }
+    }
+    pub(super) fn veyra_window() -> Option<(u32,usize)> { unsafe {
+        unsafe extern "system" fn each(hwnd: HWND, param: LPARAM) -> windows_sys::core::BOOL {
+            if IsWindowVisible(hwnd) == 0 { return 1; }
+            let mut pid = 0;
+            GetWindowThreadProcessId(hwnd, &mut pid);
+            let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,0,pid);
+            if process.is_null() { return 1; }
+            let mut path = [0u16; 32768]; let mut len = path.len() as u32;
+            let ok = QueryFullProcessImageNameW(process,0,path.as_mut_ptr(),&mut len);
+            CloseHandle(process);
+            if ok == 0 { return 1; }
+            let path = String::from_utf16_lossy(&path[..len as usize]);
+            let name = path.rsplit(['\\','/']).next().unwrap_or("");
+            if !name.eq_ignore_ascii_case("veyra_qml_ui.exe") && !name.eq_ignore_ascii_case("Veyra.exe") { return 1; }
+            let mut rect = RECT::default(); GetClientRect(hwnd,&mut rect);
+            let area = (rect.right-rect.left).max(0) as u64 * (rect.bottom-rect.top).max(0) as u64;
+            let (wanted,best) = &mut *(param as *mut (Option<u32>,Option<(u32,usize,u64)>));
+            if wanted.is_some_and(|wanted|wanted!=pid) {return 1;}
+            if area > 0 && best.is_none_or(|(_,_,old)| area > old) { *best = Some((pid,hwnd as usize,area)); }
+            1
+        }
+        let wanted=std::env::var_os("XSTREAM_DEMO").and_then(|_|std::env::var("XSTREAM_DEMO_TARGET_PID").ok()).and_then(|p|p.parse::<u32>().ok());
+        let mut search: (Option<u32>,Option<(u32,usize,u64)>) = (wanted,None);
+        EnumWindows(Some(each), &mut search as *mut _ as isize);
+        search.1.map(|(pid,hwnd,_)|(pid,hwnd))
+    }}
+    pub(super) fn focus_veyra(pid: u32) -> bool { unsafe {
+        if foreground_pid() == pid && pid != 0 { return true; }
+        let Some((found,hwnd)) = veyra_window().filter(|(found,_)|*found==pid) else { return false; };
+        ShowWindow(hwnd as HWND,SW_RESTORE);
+        SetForegroundWindow(hwnd as HWND);
+        found == foreground_pid()
+    }}
+
+    // Keep the low-level hook pump separate from the Raw Input window. Each
+    // thread must be able to service synchronous Windows callbacks independently.
+    struct BridgeWorker { stop: Arc<AtomicBool>, thread: Option<std::thread::JoinHandle<()>> }
+    impl BridgeWorker {
+        fn new(shared: Arc<Shared>, q: Arc<Mutex<VecDeque<Command>>>, wake: Arc<dyn Fn()+Send+Sync>) -> Result<Self,String> {
+            let stop=Arc::new(AtomicBool::new(false)); let thread_stop=stop.clone();
+            let (tx,rx)=std::sync::mpsc::sync_channel(1);
+            let thread=std::thread::Builder::new().name("xstream-input-hooks".into()).spawn(move || unsafe {
+                let mut hooks=match BridgeHooks::new(shared.clone(),q,wake) {
+                    Ok(hooks)=>hooks,
+                    Err(error)=>{let _=tx.send(Err(error));return;}
+                };
+                let _=tx.send(Ok(()));
+                while !thread_stop.load(Ordering::Acquire) && !shared.stopped() {
+                    hooks.update_clip(input_foreground(&shared) && shared.mapping_enabled());
+                    let mut msg=MSG::default();
+                    for _ in 0..256 {
+                        if PeekMessageW(&mut msg,null_mut(),0,0,PM_REMOVE)==0 {break;}
+                        TranslateMessage(&msg); DispatchMessageW(&msg);
+                    }
+                    MsgWaitForMultipleObjectsEx(0,null(),4,QS_ALLINPUT,MWMO_INPUTAVAILABLE);
+                }
+            }).map_err(|e|e.to_string())?;
+            let worker=Self {stop,thread:Some(thread)};
+            rx.recv_timeout(std::time::Duration::from_secs(2))
+                .map_err(|_|"Controller input hooks did not initialize".to_string())??;
+            Ok(worker)
+        }
+    }
+    impl Drop for BridgeWorker { fn drop(&mut self) {
+        self.stop.store(true,Ordering::Release);
+        if let Some(thread)=self.thread.take() {join_worker(thread);}
+    } }
+
+    struct BridgeHooks { keyboard: HHOOK, mouse: HHOOK, clipped: bool }
+    struct HookState {
+        shared: Arc<Shared>, q: Arc<Mutex<VecDeque<Command>>>, wake: Arc<dyn Fn()+Send+Sync>,
+        held: HashSet<&'static str>, swallowed: HashSet<u32>, wheel: i32,
+    }
+    thread_local! { static BRIDGE: std::cell::RefCell<Option<HookState>> = const { std::cell::RefCell::new(None) }; }
+    impl BridgeHooks {
+        unsafe fn new(shared: Arc<Shared>, q: Arc<Mutex<VecDeque<Command>>>, wake: Arc<dyn Fn()+Send+Sync>) -> Result<Self,String> {
+            BRIDGE.with(|slot| *slot.borrow_mut()=Some(HookState { shared,q,wake,held:HashSet::new(),swallowed:HashSet::new(),wheel:0 }));
+            let module=GetModuleHandleW(null());
+            let keyboard=SetWindowsHookExW(WH_KEYBOARD_LL,Some(bridge_keyboard),module,0);
+            let mouse=SetWindowsHookExW(WH_MOUSE_LL,Some(bridge_mouse),module,0);
+            let hooks=Self {keyboard,mouse,clipped:false};
+            if keyboard.is_null() || mouse.is_null() { return Err("Could not install the local controller input hooks".into()); }
+            Ok(hooks)
+        }
+        unsafe fn update_clip(&mut self, active: bool) {
+            if active {
+                let hwnd=GetForegroundWindow(); let mut rect=RECT::default();
+                if GetClientRect(hwnd,&mut rect)!=0 {
+                    let mut top=POINT{x:rect.left,y:rect.top}; let mut bottom=POINT{x:rect.right,y:rect.bottom};
+                    ClientToScreen(hwnd,&mut top); ClientToScreen(hwnd,&mut bottom);
+                    rect=RECT{left:top.x,top:top.y,right:bottom.x,bottom:bottom.y};
+                    if rect.right>rect.left && rect.bottom>rect.top { self.clipped=ClipCursor(&rect)!=0; }
+                }
+            } else if self.clipped { ClipCursor(null()); self.clipped=false; }
+        }
+    }
+    impl Drop for BridgeHooks { fn drop(&mut self) { unsafe {
+        if self.clipped { ClipCursor(null()); }
+        if !self.keyboard.is_null() { UnhookWindowsHookEx(self.keyboard); }
+        if !self.mouse.is_null() { UnhookWindowsHookEx(self.mouse); }
+        BRIDGE.with(|slot| *slot.borrow_mut()=None);
+    } } }
+    unsafe extern "system" fn bridge_keyboard(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+        if code < 0 { return CallNextHookEx(null_mut(),code,wp,lp); }
+        let key=&*(lp as *const KBDLLHOOKSTRUCT);
+        let pressed=matches!(wp as u32,WM_KEYDOWN|WM_SYSKEYDOWN);
+        let consume=BRIDGE.with(|slot| {
+            let Ok(mut slot)=slot.try_borrow_mut() else { return false; }; let Some(state)=slot.as_mut() else { return false; };
+            let at=Instant::now();
+            let vk=key.vkCode;
+            if pressed && matches!(vk,0x5b|0x5c) && input_foreground(&state.shared) && state.shared.mapping_enabled() {
+                crate::desktop_cn::bridge_state(&state.shared,false);
+                queue(&state.q,Command::FocusLost,&*state.wake);
+                return false;
+            }
+            let scan=if key.scanCode==0 {MapVirtualKeyW(vk,MAPVK_VK_TO_VSC_EX)}else{key.scanCode};
+            let flags=if key.flags & LLKHF_EXTENDED !=0 || scan & 0xff00==0xe000 {2} else {0};
+            let Some(input)=keyboard_code(scan as u16 & 0xff,flags,vk as u16) else { return false; };
+            let edge=if pressed {state.held.insert(input)} else {state.held.remove(input)};
+            let was_swallowed=if !pressed { state.swallowed.remove(&vk) } else { false };
+            let target=input_foreground(&state.shared);
+            // Let Windows perform Alt+Tab and Win shortcuts, suspending immediately.
+            if pressed && vk==0x09 && key.flags & LLKHF_ALTDOWN !=0 && target && state.shared.mapping_enabled() {
+                crate::desktop_cn::bridge_state(&state.shared,false);
+                queue(&state.q,Command::FocusLost,&*state.wake);
+                return false;
+            }
+            let active=target && state.shared.mapping_enabled();
+            if input=="F8" && (target || foreground_is_app()) {
+                if pressed && edge {
+                    if target && state.shared.status().phase == crate::stream::Phase::Connected {
+                        crate::desktop_cn::bridge_state(&state.shared,!state.shared.mapping_enabled());
+                        queue(&state.q,Command::BridgeChanged,&*state.wake);
+                    } else if !target && foreground_is_app() {
+                        queue(&state.q,Command::Hotkey(egui::Key::F8),&*state.wake);
+                    }
+                }
+                if pressed {state.swallowed.insert(vk);}
+                return true;
+            }
+            if active {
+                // Fullscreen belongs to the application displaying the picture.
+                if input=="F11" { return false; }
+                if let Some(hotkey)=hotkey(input) {
+                    if pressed && edge { queue(&state.q,Command::Hotkey(hotkey),&*state.wake); }
+                    if pressed {state.swallowed.insert(vk);}
+                    return true;
+                }
+                if edge { state.shared.native_event(at,|m,now| { if pressed {m.press(input,now);} else {m.release(input);} }); }
+                // Preserve OS Alt+Tab even when Alt itself is a mapped slow-walk key.
+                if matches!(input,"LAlt"|"RAlt") { return false; }
+                if pressed {state.swallowed.insert(vk);}
+                return true;
+            }
+            was_swallowed
+        });
+        if consume {1} else {CallNextHookEx(null_mut(),code,wp,lp)}
+    }
+    unsafe extern "system" fn bridge_mouse(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+        if code < 0 { return CallNextHookEx(null_mut(),code,wp,lp); }
+        let mouse=&*(lp as *const MSLLHOOKSTRUCT);
+        let consume=BRIDGE.with(|slot| {
+            let Ok(mut slot)=slot.try_borrow_mut() else { return false; }; let Some(state)=slot.as_mut() else {return false;};
+            if !input_foreground(&state.shared) || !state.shared.mapping_enabled() {state.wheel=0;return false;}
+            let (input,pressed)=match wp as u32 {
+                WM_LBUTTONDOWN=>("Mouse0",true), WM_LBUTTONUP=>("Mouse0",false),
+                WM_RBUTTONDOWN=>("Mouse2",true), WM_RBUTTONUP=>("Mouse2",false),
+                WM_MBUTTONDOWN=>("Mouse1",true), WM_MBUTTONUP=>("Mouse1",false),
+                WM_XBUTTONDOWN|WM_XBUTTONUP => (if mouse.mouseData>>16==1 {"Mouse3"} else {"Mouse4"},wp as u32==WM_XBUTTONDOWN),
+                WM_MOUSEWHEEL => {
+                    state.wheel+=(mouse.mouseData>>16) as i16 as i32;
+                    state.shared.native_event(Instant::now(),|m,now| {
+                        while state.wheel.abs()>=120 {let up=state.wheel>0;m.wheel(up,now);state.wheel+=if up {-120}else{120};}
+                    });
+                    return true;
+                }
+                _=>return false, // Raw Input retains unaccelerated relative movement.
+            };
+            state.shared.native_event(Instant::now(),|m,now| {if pressed {m.press(input,now);}else{m.release(input);}});
+            true
+        });
+        if consume {1} else {CallNextHookEx(null_mut(),code,wp,lp)}
+    }
     fn queue(q: &Mutex<VecDeque<Command>>, c: Command, wake: &dyn Fn()) {
         let mut q = q.lock().unwrap();
         if q.len() < 32 { q.push_back(c); }
@@ -157,24 +388,44 @@ mod win {
         q: Arc<Mutex<VecDeque<Command>>>, wake: Arc<dyn Fn()+Send+Sync>,
         ready: std::sync::mpsc::SyncSender<bool>) -> Result<(),String>
     { unsafe {
-        let _registration = Registration::new()?;
+        let external=shared.external_input_pid.load(Ordering::Acquire)!=0;
+        let _registration = Registration::new(external)?;
+        let _hooks=if external {Some(BridgeWorker::new(shared.clone(),q.clone(),wake.clone())?)} else {None};
         alive.store(true, Ordering::Release);
         let _ = ready.send(true);
         log::info!("Independent Windows Raw Input started");
         let mut down = HashSet::new();
         let mut wheel = 0i32;
-        let mut focused = foreground_is_app();
         let mut last_reconcile = Instant::now();
+        // Direct sessions keep reading when the main window is minimized or in the tray.
+        // Only the transport samples gamepad frames. Veyra has its own foreground hook.
+        let own=std::process::id();
+        let mut target_pid=own;
+        let mut root=0usize;
+        let mut out_of_scope_since=None;
+        let hidden=|h:usize|h!=0 && IsWindow(h as HWND)!=0 &&
+            (IsIconic(h as HWND)!=0 || IsWindowVisible(h as HWND)==0);
+        let in_scope=|pid:u32,h:usize|if !external {
+            let fg=foreground_pid();
+            fg!=0 && (fg==pid && (pid==own || hidden(h)) || pid==own && hidden(h))
+        } else {input_foreground(&shared)};
         while !stop.load(Ordering::Acquire) && !shared.stopped() {
-            let foreground = foreground_is_app();
+            if !external && root==0 {root=crate::desktop_cn::main_window();}
+            let foreground = in_scope(target_pid,root);
+            // Minimize can signal deactivation before IsIconic changes. Ignore that transient
+            // edge. While minimized, the first mapped interaction hands off input to
+            // the target, rather than binding to Explorer during the taskbar animation.
+            let lost=if !external && !foreground {
+                out_of_scope_since.get_or_insert_with(Instant::now).elapsed().as_millis()>=250
+            } else {out_of_scope_since=None;!foreground};
             if !foreground {
-                if focused && shared.mapping_enabled() {
-                    shared.set_mapping_enabled(false);
-                    queue(&q, Command::FocusLost, &*wake);
+                if lost && shared.mapping_enabled() {
+                    crate::desktop_cn::bridge_state(&shared,false);
+                    target_pid=own; down.retain(|&k|k=="F8");
+                    queue(&q, Command::BridgeChanged, &*wake);
                 }
                 wheel = 0;
             }
-            focused = foreground;
             let mut msg = MSG::default();
             // Bound each pass so sustained motion cannot starve shutdown/focus checks.
             for _ in 0..256 {
@@ -185,9 +436,9 @@ mod win {
                     let got = GetRawInputData(msg.lParam as HRAWINPUT, RID_INPUT,
                         (&mut raw as *mut RAWINPUT).cast(), &mut size, size_of::<RAWINPUTHEADER>() as u32);
                     if got != u32::MAX && got >= size_of::<RAWINPUTHEADER>() as u32 {
-                        let foreground = foreground_is_app();
+                        let foreground = in_scope(target_pid,root);
                         match raw.header.dwType {
-                            RIM_TYPEKEYBOARD => {
+                            RIM_TYPEKEYBOARD if !external => {
                                 let k = raw.data.keyboard;
                                 // Some injected/remote keyboards omit MakeCode. Recover it
                                 // from VK, while physical hardware continues to use scan codes.
@@ -201,16 +452,29 @@ mod win {
                                 }
                                 if let Some(code) = (!generic_modifier).then(||keyboard_code(mapped_scan as u16 & 0xff,flags,k.VKey)).flatten() {
                                     let pressed = k.Flags & 1 == 0;
-                                    let edge = if pressed { down.insert(code) } else { down.remove(code) };
-                                    if foreground && edge {
+                                    let background_f8=code=="F8" && hidden(root) && foreground_pid()!=own;
+                                    let edge = if pressed { (foreground || background_f8) && down.insert(code) } else { down.remove(code) };
+                                    if background_f8 {
+                                        let pid=foreground_pid();
+                                        if pressed && edge && pid!=0 && (pid==own || hidden(root))
+                                            && shared.status().phase==crate::stream::Phase::Connected {
+                                            let on=!shared.mapping_enabled();
+                                            target_pid=if on {pid} else {own};
+                                            crate::desktop_cn::bridge_state(&shared,on);
+                                            queue(&q,Command::BridgeChanged,&*wake);
+                                        }
+                                    } else if foreground && edge {
                                         if let Some(key) = hotkey(code) {
-                                            if pressed {
+                                            if pressed && target_pid==own {
                                                 if key == egui::Key::F8 && shared.mapping_enabled() {
                                                     shared.set_mapping_enabled(false);
                                                 }
                                                 queue(&q, Command::Hotkey(key), &*wake);
                                             }
                                         } else {
+                                            if pressed && target_pid==own && hidden(root) && shared.mapping_enabled(){
+                                                let pid=foreground_pid();if pid!=0{target_pid=pid;}
+                                            }
                                             shared.native_event(at, |m,now| {
                                                 if pressed { m.press(code,now); } else { m.release(code); }
                                             });
@@ -221,12 +485,15 @@ mod win {
                             RIM_TYPEMOUSE if foreground => {
                                 let m = raw.data.mouse;
                                 let buttons = m.Anonymous.Anonymous;
+                                if !external && buttons.usButtonFlags & (1|4|16|64|256|0x400)!=0 && target_pid==own && hidden(root) && shared.mapping_enabled(){
+                                    let pid=foreground_pid();if pid!=0{target_pid=pid;}
+                                }
                                 shared.native_event(at, |mapper,now| {
-                                    for (press,release,code) in MOUSE_BUTTONS {
+                                    for (press,release,code) in MOUSE_BUTTONS.into_iter().filter(|_| !external) {
                                         if buttons.usButtonFlags & press != 0 { mapper.press(code,now); }
                                         if buttons.usButtonFlags & release != 0 { mapper.release(code); }
                                     }
-                                    if buttons.usButtonFlags & 0x400 != 0 {
+                                    if !external && buttons.usButtonFlags & 0x400 != 0 {
                                         wheel += buttons.usButtonData as i16 as i32;
                                         while wheel.abs() >= 120 {
                                             let up = wheel > 0; mapper.wheel(up,now);
@@ -247,13 +514,13 @@ mod win {
             }
             if last_reconcile.elapsed().as_millis() >= 4 {
                 // Recover modifier releases independently of UI cadence, including Alt combinations.
-                if foreground_is_app() && shared.mapping_enabled() {
+                if !external && in_scope(target_pid,root) && shared.mapping_enabled() {
                     let mask = crate::keys::mask();
                     shared.native_reconcile_modifiers(mask);
                 }
                 // A hotkey released outside our process must not remain in the repeat filter.
                 for (vk,code) in [(0x75,"F6"),(0x76,"F7"),(0x77,"F8"),(0x7A,"F11")] {
-                    if GetAsyncKeyState(vk) >= 0 { down.remove(code); }
+                    if code!="F8" && GetAsyncKeyState(vk) >= 0 { down.remove(code); }
                 }
                 last_reconcile = Instant::now();
             }
@@ -299,6 +566,18 @@ mod tests {
     #[test]
     #[ignore = "requires an interactive Windows desktop and briefly takes focus"]
     fn native_receiver_maps_while_owner_ui_is_blocked_and_restores_registration() {
+        exercise_native_receiver(false);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "requires an interactive Windows desktop and briefly takes focus"]
+    fn external_bridge_maps_modifiers_side_buttons_and_f8_without_ui() {
+        exercise_native_receiver(true);
+    }
+
+    #[cfg(windows)]
+    fn exercise_native_receiver(external: bool) {
         use std::{ptr::{null,null_mut}, mem::size_of, time::{Duration,Instant}};
         use windows_sys::{core::w, Win32::{System::{LibraryLoader::GetModuleHandleW,Threading::AttachThreadInput},
             UI::{WindowsAndMessaging::*, Input::{*,KeyboardAndMouse::*}}}};
@@ -334,14 +613,30 @@ mod tests {
                 assert!(start.elapsed()<Duration::from_millis(500),"timed out {what}: {f:?}");
                 std::thread::sleep(Duration::from_millis(1));}
         }
+        unsafe extern "system" fn test_window(hwnd: windows_sys::Win32::Foundation::HWND,
+            message: u32, wp: usize, lp: isize) -> isize {
+            // Like winit, don't enter DefWindowProc's modal system-menu loop
+            // when the slow-walk Alt key is released on this bare test window.
+            if message == WM_SYSCOMMAND && wp & 0xfff0 == SC_KEYMENU as usize { return 0; }
+            DefWindowProcW(hwnd,message,wp,lp)
+        }
         unsafe {
             let previous=GetForegroundWindow();
-            let class=WNDCLASSW {lpfnWndProc:Some(DefWindowProcW),hInstance:GetModuleHandleW(null()),
+            let class=WNDCLASSW {lpfnWndProc:Some(test_window),hInstance:GetModuleHandleW(null()),
                 lpszClassName:w!("XStreamPad.InputRegression"),..Default::default()};
             assert_ne!(RegisterClassW(&class),0);
             let hwnd=CreateWindowExW(0,class.lpszClassName,w!("XStreamPad isolated input regression"),
                 WS_VISIBLE|WS_OVERLAPPEDWINDOW,80,80,480,240,null_mut(),null_mut(),GetModuleHandleW(null()),null());
             assert!(!hwnd.is_null());
+            struct WindowGuard { hwnd: windows_sys::Win32::Foundation::HWND, previous: windows_sys::Win32::Foundation::HWND, cursor: windows_sys::Win32::Foundation::POINT }
+            impl Drop for WindowGuard { fn drop(&mut self) { unsafe {
+                DestroyWindow(self.hwnd);
+                UnregisterClassW(w!("XStreamPad.InputRegression"),GetModuleHandleW(null()));
+                if !self.previous.is_null() {SetForegroundWindow(self.previous);}
+                SetCursorPos(self.cursor.x,self.cursor.y);
+            } } }
+            let mut cursor=windows_sys::Win32::Foundation::POINT::default();GetCursorPos(&mut cursor);
+            let window_guard=WindowGuard {hwnd,previous,cursor};
             ShowWindow(hwnd,SW_RESTORE);
             // A background cargo process may be denied foreground activation.
             // Make this interactive test the last input sender before taking focus.
@@ -353,7 +648,18 @@ mod tests {
             if attached {AttachThreadInput(own,foreground,0);}
             let mut msg=MSG::default();
             while PeekMessageW(&mut msg,null_mut(),0,0,PM_REMOVE)!=0 {TranslateMessage(&msg);DispatchMessageW(&msg);}
+            let focus_deadline=Instant::now()+Duration::from_secs(3);
+            while GetForegroundWindow()!=hwnd && Instant::now()<focus_deadline {
+                while PeekMessageW(&mut msg,null_mut(),0,0,PM_REMOVE)!=0 {TranslateMessage(&msg);DispatchMessageW(&msg);}
+                std::thread::sleep(Duration::from_millis(10));
+            }
             assert_eq!(GetForegroundWindow(),hwnd,"interactive desktop could not give test focus");
+            SetCursorPos(200,180);
+            if external {
+                let keyboard=RAWINPUTDEVICE {usUsagePage:1,usUsage:6,
+                    dwFlags:RIDEV_INPUTSINK,hwndTarget:hwnd};
+                assert_ne!(RegisterRawInputDevices(&keyboard,1,size_of::<RAWINPUTDEVICE>() as u32),0);
+            }
             let original=registrations();
             let b=|input:&str,action|Binding {input:input.into(),action,extra_actions:vec![],walk:None,
                 mode:BindMode::Hold,switch_layer:None,label:String::new()};
@@ -363,7 +669,10 @@ mod tests {
             p.layers=vec![Layer{name:"Test".into(),bindings:vec![b("W",Action::LeftStickUp),walk,
                 b("LShift",Action::LeftThumb),b("LCtrl",Action::RightShoulder),
                 b("Mouse3",Action::X),b("Mouse4",Action::Y),combo]}];
-            let s=Shared::new(Mapper::new(p));let driver=NativeInput::start(s.clone(),Arc::new(||{})).unwrap();
+            let s=Shared::new(Mapper::new(p));
+            s.set(crate::stream::Phase::Connected,"test");
+            if external { s.external_input_pid.store(std::process::id(),Ordering::Release); }
+            let driver=NativeInput::start(s.clone(),Arc::new(||{})).unwrap();
             let sampler=s.clone();
             // Joining here deliberately blocks the window owner throughout the check.
             let worker=std::thread::spawn(move|| {
@@ -381,15 +690,25 @@ mod tests {
                 wait(&sampler,"F8 suspends without UI",|f|f==PadFrame::default());
                 assert!(!sampler.mapping_enabled());
             });
+            if external {
+                // Veyra owns and pumps its foreground window independently.
+                while !worker.is_finished() {
+                    while PeekMessageW(&mut msg,null_mut(),0,0,PM_REMOVE)!=0 {TranslateMessage(&msg);DispatchMessageW(&msg);}
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+            }
             let result=worker.join();
             let commands=driver.drain();
             drop(driver);
             assert_eq!(registrations(),original,"window backend must regain its registrations");
-            DestroyWindow(hwnd);
-            UnregisterClassW(class.lpszClassName,class.hInstance);
-            if !previous.is_null(){SetForegroundWindow(previous);}
+            if external {
+                let keyboard=RAWINPUTDEVICE {usUsagePage:1,usUsage:6,
+                    dwFlags:RIDEV_REMOVE,hwndTarget:null_mut()};
+                assert_ne!(RegisterRawInputDevices(&keyboard,1,size_of::<RAWINPUTDEVICE>() as u32),0);
+            }
+            drop(window_guard);
             result.unwrap();
-            assert_eq!(commands,vec![Command::Hotkey(egui::Key::F8)]);
+            assert_eq!(commands,vec![if external { Command::BridgeChanged } else { Command::Hotkey(egui::Key::F8) }]);
         }
     }
 }

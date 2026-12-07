@@ -10,6 +10,7 @@ fn editor_app() -> XStreamPadApp {
     let profiles = storage.profiles();
     XStreamPadApp {
         rt: tokio::runtime::Builder::new_multi_thread().worker_threads(1).enable_all().build().unwrap(),
+        desktop: crate::desktop_cn::Desktop::new(&storage.dir, true, ctx.clone(), false),
         auth: Arc::new(Auth::new(storage.token_file())), storage,
         settings: Settings::default(), profiles, current: 0, page: Page::Keys,
         login_skipped: false, bg: Arc::new(Mutex::new(Bg { signed_in: true, ..Default::default() })),
@@ -17,6 +18,41 @@ fn editor_app() -> XStreamPadApp {
         toasts: vec![], play_on_start: false, ctx, frame_no: 0, nav: Nav::new(),
         frame_start: Instant::now(), demo: true, tried_gamertag: false, came_from_keys: false,
         pipe: None, pipe_failed: false, support: crate::support::SupportPanel::default(),
+    }
+}
+
+#[test]
+fn home_capture_card_toggle_is_tv_only_and_persists_its_preference() {
+    fn draw(app: &mut XStreamPadApp, events: Vec<egui::Event>) -> egui::FullOutput {
+        let ctx=app.ctx.clone();
+        app.tried_gamertag=true;
+        crate::test_frame(&ctx, egui::RawInput {
+            screen_rect:Some(egui::Rect::from_min_size(egui::Pos2::ZERO,vec2(1280.0,1000.0))),
+            events,..Default::default()
+        },|ui| {egui::CentralPanel::default().show(ui,|ui|app.home_page(ui));})
+    }
+    for (mode,external,signed_in,expected) in [
+        (PlayMode::Tv,false,true,true),(PlayMode::Pc,false,true,false),
+        (PlayMode::Tv,true,true,false),(PlayMode::Tv,false,false,false)] {
+        let mut app=editor_app();
+        app.settings.last_mode=mode;
+        app.settings.external_mapping=external;
+        app.bg.lock().unwrap().signed_in=signed_in;
+        draw(&mut app,vec![]);
+        let output=draw(&mut app,vec![]);
+        if external && !crate::i18n::is_en(){
+            let labels=format!("{:?}",output.shapes);
+            assert!(!labels.contains("采集卡模式"));continue;
+        }
+        let pos=text_position(&output.shapes,crate::i18n::t("采集卡模式"));
+        let button=|pressed|egui::Event::PointerButton {pos,button:egui::PointerButton::Primary,pressed,modifiers:Default::default()};
+        draw(&mut app,vec![egui::Event::PointerMoved(pos),button(true)]);
+        draw(&mut app,vec![button(false)]);
+        assert_eq!(app.settings.capture_card,expected,"mode={mode:?}, local={external}, signed_in={signed_in}");
+        assert_eq!(app.storage.settings().capture_card,expected);
+        let dir=app.storage.dir.clone();
+        drop(app);
+        let _=std::fs::remove_dir_all(dir);
     }
 }
 
@@ -32,7 +68,7 @@ fn compact_settings_scrolls_to_support_without_moving_it_over_the_menu() {
                     delta: vec2(0.0, -30.0), phase: egui::TouchPhase::Move,
                     source: egui::MouseWheelSource::Unknown, modifiers: Default::default() }]
         } else { vec![] };
-        output = Some(ctx.run_ui(egui::RawInput {
+        output = Some(crate::test_frame(&ctx, egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(900.0, 820.0))),
             time: Some(frame as f64 / 30.0), events, ..Default::default()
         }, |ui| app.page_body(ui, View::Page(Page::More), (1.0, 0.0), |app, ui| app.more_page(ui))));
@@ -47,7 +83,7 @@ fn compact_settings_scrolls_to_support_without_moving_it_over_the_menu() {
 fn draw_keys(app: &mut XStreamPadApp, events: Vec<egui::Event>) -> egui::FullOutput {
     let ctx = app.ctx.clone();
     app.frame_no += 1;
-    ctx.run_ui(egui::RawInput {
+    crate::test_frame(&ctx, egui::RawInput {
         screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(1280.0, 1000.0))),
         events, ..Default::default()
     }, |ui| { egui::CentralPanel::default().show(ui, |ui| app.keys_page(ui, &ctx)); })
@@ -178,7 +214,7 @@ fn profile_toolbar_orders_filename_and_actions_and_collects_clicks_at_two_widths
         theme::install(&ctx);
         let frame = |events| {
             let mut result = (None, None);
-            let output = ctx.run_ui(egui::RawInput {
+            let output = crate::test_frame(&ctx, egui::RawInput {
                 screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(width, 120.0))),
                 events, ..Default::default()
             }, |ui| { egui::CentralPanel::default().show(ui, |ui| result = profile_file_toolbar(ui, &profiles, 0)); });
@@ -205,7 +241,7 @@ fn profile_toolbar_orders_filename_and_actions_and_collects_clicks_at_two_widths
 fn slow_key_controls_edit_only_selected_modifier_and_save_per_binding_settings() {
     fn draw(app: &mut XStreamPadApp, events: Vec<egui::Event>) -> egui::FullOutput {
         let ctx = app.ctx.clone();
-        ctx.run_ui(egui::RawInput {
+        crate::test_frame(&ctx, egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(1440.0, 1500.0))),
             events, ..Default::default()
         }, |ui| { egui::CentralPanel::default().show(ui, |ui| app.keys_picture(ui, 0)); })
@@ -247,7 +283,7 @@ fn sensitivity_more_settings_no_longer_shows_walking_speed() {
     }
     let mut app=editor_app(); let dir=app.storage.dir.clone(); app.editor.more_mouse=true;
     let ctx=app.ctx.clone();
-    let mut draw=|| ctx.run_ui(egui::RawInput {
+    let mut draw=|| crate::test_frame(&ctx, egui::RawInput {
         screen_rect:Some(egui::Rect::from_min_size(egui::Pos2::ZERO,vec2(1200.0,2000.0))),..Default::default()
     }, |ui| { egui::CentralPanel::default().show(ui,|ui|app.mouse_page(ui)); });
     draw(); let out=draw();
@@ -260,7 +296,7 @@ fn sensitivity_more_settings_no_longer_shows_walking_speed() {
 fn sensitivity_page_exposes_the_five_controls_without_opening_more() {
     let mut app=editor_app();let dir=app.storage.dir.clone();app.editor.more_mouse=false;
     let ctx=app.ctx.clone();
-    let mut draw=||ctx.run_ui(egui::RawInput {
+    let mut draw=||crate::test_frame(&ctx, egui::RawInput {
         screen_rect:Some(egui::Rect::from_min_size(egui::Pos2::ZERO,vec2(1200.0,2000.0))),..Default::default()
     },|ui|{egui::CentralPanel::default().show(ui,|ui|app.mouse_page(ui));});
     draw();let out=draw();
@@ -273,7 +309,7 @@ fn sensitivity_page_exposes_the_five_controls_without_opening_more() {
 #[test]
 fn picture_settings_keep_decode_scaling_denoise_and_sharpen_without_removed_features() {
     let mut app=editor_app();let dir=app.storage.dir.clone();let ctx=app.ctx.clone();
-    let mut draw=||ctx.run_ui(egui::RawInput {
+    let mut draw=||crate::test_frame(&ctx, egui::RawInput {
         screen_rect:Some(egui::Rect::from_min_size(egui::Pos2::ZERO,vec2(1500.0,2200.0))),..Default::default()
     },|ui|{egui::CentralPanel::default().show(ui,|ui|app.picture_page(ui));});
     draw();let out=draw();
@@ -319,7 +355,7 @@ fn control_tables_show_each_slow_keys_target_and_percentage() {
 fn keys_combination_entry_creates_saves_and_cancels_a_controller_chord() {
     fn draw_picture(app: &mut XStreamPadApp, events: Vec<egui::Event>) -> egui::FullOutput {
         let ctx = app.ctx.clone();
-        ctx.run_ui(egui::RawInput {
+        crate::test_frame(&ctx, egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(1280.0, 1200.0))),
             events, ..Default::default()
         }, |ui| { egui::CentralPanel::default().show(ui, |ui| app.keys_picture(ui, 0)); })
@@ -396,7 +432,7 @@ fn keys_combination_entry_creates_saves_and_cancels_a_controller_chord() {
 fn freeing_a_side_specific_modifier_masks_legacy_fallback_without_deleting_other_keys() {
     fn draw_picture(app: &mut XStreamPadApp, events: Vec<egui::Event>) -> egui::FullOutput {
         let ctx = app.ctx.clone();
-        ctx.run_ui(egui::RawInput {
+        crate::test_frame(&ctx, egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(1280.0, 1200.0))),
             events, ..Default::default()
         }, |ui| { egui::CentralPanel::default().show(ui, |ui| app.keys_picture(ui, 0)); })

@@ -37,6 +37,7 @@ try {
         Copy-Item -LiteralPath (Join-Path $project $file) -Destination $OutDir
     }
     Copy-Item -LiteralPath (Join-Path $project 'docs\USER_GUIDE.zh-CN.md') -Destination (Join-Path $OutDir '使用说明.md')
+    Copy-Item -LiteralPath (Join-Path $project 'docs\VEYRA_AND_CAPTURE.zh-CN.md') -Destination (Join-Path $OutDir 'Veyra与采集卡说明.md')
     Copy-Item -LiteralPath (Join-Path $project 'docs\SIGNING.zh-CN.md') -Destination (Join-Path $OutDir '签名说明.md')
     Copy-Item -LiteralPath (Join-Path $project 'docs\ViGEmClient-LICENSE.txt') -Destination $OutDir
     Copy-Item -LiteralPath (Join-Path $project 'licenses') -Destination $OutDir -Recurse

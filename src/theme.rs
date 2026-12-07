@@ -187,7 +187,7 @@ pub mod motion {
                     time: Some(i as f64 * 0.01),
                     ..Default::default()
                 };
-                let _ = ctx.run_ui(input, |ui| {
+                let _ = crate::test_frame(&ctx, input, |ui| {
                     // Off for two frames, then on.
                     seen.push(flag(ui.ctx(), id, i >= 2, FAST));
                 });
@@ -1531,7 +1531,7 @@ mod tests {
             ..Default::default()
         };
         let mut out = None;
-        let _ = ctx.run_ui(input, |ui| out = Some(add(ui)));
+        let _ = crate::test_frame(&ctx, input, |ui| out = Some(add(ui)));
         out.unwrap()
     }
 

@@ -6,6 +6,8 @@
 全称：XBOX Streaming & Mapping Control Pad  
 Windows x64 · Xbox 串流 · 键鼠映射 · Veyra 联动
 
+**当前正式版：1.1.0** · [下载 Windows x64 发行包](https://github.com/Gordon-li-PCC/XStreamPad/releases/download/v1.1.0/XStreamPad-1.1.0-windows-x64.zip) · [查看更新说明](docs/RELEASE_NOTES_1.1.0.zh-CN.md)
+
 维护者：**Gordon-li-PCC**  
 项目仓库：https://github.com/Gordon-li-PCC/XStreamPad  
 下载发行版：https://github.com/Gordon-li-PCC/XStreamPad/releases
@@ -16,11 +18,11 @@ XStreamPad（中文名：X流柄）是一款面向 Windows 的 Xbox 串流与键
 
 | 版本 | 状态与入口 |
 | --- | --- |
-| **1.0.0 正式版** | [下载正式版](https://github.com/Gordon-li-PCC/XStreamPad/releases/tag/v1.0.0) |
-| **Veyra 联动预发行版** | [查看并下载测试版](https://github.com/Gordon-li-PCC/XStreamPad/releases)；选择标题为「解决 veyra 使用 Xbox 串流和 XStreamPad 不能同时运行的问题」的预发行版 |
-| **1.1.0** | 已完成本地打包，**尚未上传 GitHub Releases，完整源码也尚未同步至 main**；[查看更新说明](docs/RELEASE_NOTES_1.1.0.zh-CN.md) |
+| **1.1.0 正式版 · 当前推荐** | [发行页面](https://github.com/Gordon-li-PCC/XStreamPad/releases/tag/v1.1.0) · [Windows x64 ZIP](https://github.com/Gordon-li-PCC/XStreamPad/releases/download/v1.1.0/XStreamPad-1.1.0-windows-x64.zip) · [SHA-256 校验文件](https://github.com/Gordon-li-PCC/XStreamPad/releases/download/v1.1.0/SHA256SUMS.txt) |
+| **1.0.0 正式版 · 历史版本** | [查看历史发行版](https://github.com/Gordon-li-PCC/XStreamPad/releases/tag/v1.0.0) |
+| **Veyra 联动预发行版 · 历史测试包** | [查看全部发行版](https://github.com/Gordon-li-PCC/XStreamPad/releases)；相关功能已整理进 1.1.0，建议使用当前正式版 |
 
-当前 `main` 分支的程序源码版本仍为 **1.0.0**。下方标注为 1.1.0 的功能与截图是新版预览，不能视为现有 1.0.0 下载包或早期预发行包均已包含这些功能。
+`main` 已同步 1.1.0 源码，`v1.1.0` 标签对应本次正式版。1.1.0 包含 Veyra 联动、采集卡模式、内置互动教程及单实例运行；旧版下载包不会因首页更新而自动获得这些功能。
 
 ## 快速开始
 
@@ -30,14 +32,16 @@ XStreamPad（中文名：X流柄）是一款面向 Windows 的 Xbox 串流与键
 | 使用场景 | 连接方式 |
 | --- | --- |
 | 直接在电脑上看 Xbox 串流画面 | 使用 XStreamPad 的「串流直连」或「低延迟键鼠」，画面选择电脑模式 |
-| 电视或 HDMI 采集卡显示画面 | 使用直连控制；Veyra 预发行版及 1.1.0 可在电视模式下启用「采集卡模式」 |
-| 在 Veyra 中看 Xbox 串流画面 | 使用 Veyra 预发行版或 1.1.0，选择「Veyra 联动」，由 Veyra 建立串流连接 |
+| 电视或 HDMI 采集卡显示画面 | 使用直连控制，在电视模式下启用「采集卡模式」 |
+| 在 Veyra 中看 Xbox 串流画面 | 选择「Veyra 联动」，由 Veyra 建立串流连接 |
 
 3. 选择键位配置，连接主机或启动映射。按 **F8** 启用或挂起映射，挂起后可释放键鼠并操作桌面。
 
 Veyra 联动需要 **ViGEmBus 驱动**和软件目录中的 x64 `ViGEmClient.dll`。在 Veyra 中开启手柄、关闭其键鼠映射，并保持 Veyra 串流画面在前台；两款软件通常都以普通用户权限运行。详细步骤见 [Veyra 联动与采集卡说明](docs/VEYRA_AND_CAPTURE.zh-CN.md)。
 
 首次微软授权若未自动打开浏览器，可手动访问软件提示的授权网址并输入设备代码。请勿分享账号令牌或自己的 `config/`。
+
+升级前备份自己的配置，并从托盘正常退出旧版后再打开新版。1.1.0 使用自签名测试证书并带时间戳，Windows 仍可能显示发布者或信誉提示；详见 [签名说明](docs/SIGNING.zh-CN.md)。
 
 ## 1.1.0 相比 1.0.0 更新了什么
 
@@ -61,9 +65,9 @@ Veyra 联动和采集卡控制链路已在此前预发行版中提供；互动�
 
 在首页选择 Xbox 主机和键位方案，按需要切换“串流直连”或“低延迟键鼠”，再启动连接。新版还提供“Veyra 联动”和电视模式下的“采集卡模式”，首页左下角可重新打开使用教程。
 
-![XStreamPad 1.1.0 首页预览：Veyra 联动、采集卡模式及左下角使用教程入口](assets/screenshots/05-home-1.1.0-demo.png)
+![XStreamPad 1.1.0 首页：Veyra 联动、采集卡模式及左下角使用教程入口](assets/screenshots/05-home-1.1.0-demo.png)
 
-*1.1.0 首页预览，使用演示主机与方案数据，不表示已连接真实 Xbox 或游戏。其余串流与 Keys 截图展示原有功能。*
+*1.1.0 首页截图使用演示主机与方案数据，不表示已连接真实 Xbox 或游戏。其余串流与 Keys 截图展示原有功能。*
 
 ### 互动教程：首次引导，需要时再打开
 

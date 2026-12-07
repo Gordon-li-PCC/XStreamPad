@@ -82,6 +82,8 @@ impl SupportPanel {
         });
         theme::group(ui, |ui| {
             egui::Frame::new().inner_margin(12).show(ui, |ui| {
+                ui.label(RichText::new(concat!("XStreamPad ", env!("CARGO_PKG_VERSION")))
+                    .font(body(12.0)).color(MUTED));
                 ui.label(RichText::new(crate::i18n::t("项目仓库")).font(bold(14.0)).color(INK));
                 ui.add_enabled_ui(enabled, |ui| {
                     ui.hyperlink_to(RichText::new("Gordon-li-PCC / XStreamPad").font(body(12.0)), REPOSITORY);
@@ -120,7 +122,7 @@ mod tests {
                 screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(width, 1400.0))),
                 ..Default::default()
             };
-            let _ = ctx.run_ui(input, |ui| {
+            let _ = crate::test_frame(&ctx, input, |ui| {
                 let available = ui.available_rect_before_wrap();
                 let (menu, support) = settings_columns(ui,
                     |ui| ui.allocate_exact_size(vec2(ui.available_width(), 520.0), egui::Sense::hover()).0,

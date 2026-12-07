@@ -515,7 +515,7 @@ mod tests {
                     screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(900.0, 600.0))),
                     ..Default::default()
                 };
-                let _ = ctx.run_ui(input, |ui| {
+                let _ = crate::test_frame(&ctx, input, |ui| {
                     let u = 40.0;
                     let gap = 3.2;
                     let at = ui.cursor().min + vec2(def.x * u + (def.w * u - gap) * 0.5, u * 0.4);
