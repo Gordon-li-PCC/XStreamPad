@@ -4,13 +4,50 @@
 
 **Xbox 串流 + 键鼠映射手柄**  
 全称：XBOX Streaming & Mapping Control Pad  
-首发版：1.0.0（SMC 仅用于文档和版本信息）
+Windows x64 · Xbox 串流 · 键鼠映射 · Veyra 联动
 
 维护者：**Gordon-li-PCC**  
 项目仓库：https://github.com/Gordon-li-PCC/XStreamPad  
 下载发行版：https://github.com/Gordon-li-PCC/XStreamPad/releases
 
 XStreamPad（中文名：X流柄）是一款面向 Windows 的 Xbox 串流与键鼠映射工具。它将键盘、鼠标操作转换为手柄输入，让你按照自己的习惯控制 Xbox：既可以在电脑上串流游玩，也可以用电视显示画面、由电脑负责键鼠控制。
+
+## 版本与下载
+
+| 版本 | 状态与入口 |
+| --- | --- |
+| **1.0.0 正式版** | [下载正式版](https://github.com/Gordon-li-PCC/XStreamPad/releases/tag/v1.0.0) |
+| **Veyra 联动预发行版** | [查看并下载测试版](https://github.com/Gordon-li-PCC/XStreamPad/releases)；选择标题为「解决 veyra 使用 Xbox 串流和 XStreamPad 不能同时运行的问题」的预发行版 |
+| **1.1.0** | 已完成本地打包，**尚未上传 GitHub Releases，完整源码也尚未同步至 main**；[查看更新说明](docs/RELEASE_NOTES_1.1.0.zh-CN.md) |
+
+当前 `main` 分支的程序源码版本仍为 **1.0.0**。下方标注为 1.1.0 的功能与截图是新版预览，不能视为现有 1.0.0 下载包或早期预发行包均已包含这些功能。
+
+## 快速开始
+
+1. 从上方对应发行页面下载 Windows x64 ZIP，**完整解压**后运行 `XStreamPad.exe`。
+2. 按自己使用的画面来源选择控制方式：
+
+| 使用场景 | 连接方式 |
+| --- | --- |
+| 直接在电脑上看 Xbox 串流画面 | 使用 XStreamPad 的「串流直连」或「低延迟键鼠」，画面选择电脑模式 |
+| 电视或 HDMI 采集卡显示画面 | 使用直连控制；Veyra 预发行版及 1.1.0 可在电视模式下启用「采集卡模式」 |
+| 在 Veyra 中看 Xbox 串流画面 | 使用 Veyra 预发行版或 1.1.0，选择「Veyra 联动」，由 Veyra 建立串流连接 |
+
+3. 选择键位配置，连接主机或启动映射。按 **F8** 启用或挂起映射，挂起后可释放键鼠并操作桌面。
+
+Veyra 联动需要 **ViGEmBus 驱动**和软件目录中的 x64 `ViGEmClient.dll`。在 Veyra 中开启手柄、关闭其键鼠映射，并保持 Veyra 串流画面在前台；两款软件通常都以普通用户权限运行。详细步骤见 [Veyra 联动与采集卡说明](docs/VEYRA_AND_CAPTURE.zh-CN.md)。
+
+首次微软授权若未自动打开浏览器，可手动访问软件提示的授权网址并输入设备代码。请勿分享账号令牌或自己的 `config/`。
+
+## 1.1.0 相比 1.0.0 更新了什么
+
+- **Veyra 联动**：将键鼠映射输出为本地虚拟 Xbox 手柄，由 Veyra 负责 Xbox 串流及手柄转发，避免两款软件各自建立串流会话时互相挤占。
+- **采集卡模式**：在电视模式中保留 XStreamPad 直连控制，使用电视或采集软件查看 HDMI 画面；本软件不解码、显示或播放远程串流音视频。
+- **内置互动教程**：首次打开自动显示；跳过或完成后记住状态，之后从首页**左下角「使用教程」**手动打开。支持离线查看，跳过登录也能打开。
+- **单实例运行**：同一 Windows 会话中，重复启动或启动其他文件夹中的新版副本，会唤回已有窗口；最小化到托盘后再次打开也不会新增主程序实例。
+- **版本信息统一为 1.1.0**：软件设置页及 Windows 文件版本保持一致。
+
+Veyra 联动和采集卡控制链路已在此前预发行版中提供；互动教程及本次单实例完善随 1.1.0 一并整理。更多操作说明和验证范围见 [1.1.0 更新说明](docs/RELEASE_NOTES_1.1.0.zh-CN.md)。
 
 ## 开发缘起
 
@@ -22,9 +59,17 @@ XStreamPad（中文名：X流柄）是一款面向 Windows 的 Xbox 串流与键
 
 ### 首页：选择主机，开始游玩
 
-在首页选择 Xbox 主机和键位方案，按需要切换“串流直连”或“低延迟键鼠”，再启动连接。首页同时提供画面显示位置和灵敏度入口，方便在开始游戏前调整。
+在首页选择 Xbox 主机和键位方案，按需要切换“串流直连”或“低延迟键鼠”，再启动连接。新版还提供“Veyra 联动”和电视模式下的“采集卡模式”，首页左下角可重新打开使用教程。
 
-![XStreamPad 首页：主机选择、连接模式、键位方案与灵敏度入口](assets/screenshots/01-home.png)
+![XStreamPad 1.1.0 首页预览：Veyra 联动、采集卡模式及左下角使用教程入口](assets/screenshots/05-home-1.1.0-demo.png)
+
+*1.1.0 首页预览，使用演示主机与方案数据，不表示已连接真实 Xbox 或游戏。其余串流与 Keys 截图展示原有功能。*
+
+### 互动教程：首次引导，需要时再打开
+
+1.1.0 将互动教程内置到软件中，首次启动自动出现。教程中的登录、按键反馈均为演示，不会登录真实账号或发送手柄输入；可以随时跳过，之后在首页左下角手动打开。
+
+![XStreamPad 1.1.0 内置中文互动教程首页](assets/screenshots/06-tutorial-1.1.0.png)
 
 ### 串流与键位表：随时查看，随时切换
 
@@ -65,6 +110,7 @@ XStreamPad（中文名：X流柄）是一款面向 Windows 的 Xbox 串流与键
 4. 在本项目根目录运行：
 
 ```powershell
+$env:CMAKE_POLICY_VERSION_MINIMUM = '3.5'
 cargo build --locked --release --bin xstreampad
 cargo test --locked --release --all-targets -- --test-threads=1
 ```
