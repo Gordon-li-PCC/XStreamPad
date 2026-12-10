@@ -137,6 +137,11 @@ pub struct Shared {
     pub input_hz: AtomicU32,
     /// Nonzero only for the local controller bridge. Never used to start Xbox sessions.
     pub(crate) external_input_pid: AtomicU32,
+    /// Cursor choice belongs to this session, never to persistent desktop preferences.
+    pub(crate) hide_cursor: AtomicBool,
+    pub(crate) cursor_error: AtomicBool,
+    pub(crate) auto_focus_veyra: AtomicBool,
+    pub(crate) veyra_focus_error: AtomicU32,
     /// 关掉画面接收：只收输入，不解码不渲染。
     pub video_off: AtomicBool,
     /// 我们告诉主机的可接收带宽（REMB，bit/s）——主机编码器按它调码率。
@@ -174,6 +179,10 @@ impl Shared {
             rtt_ms: AtomicU32::new(0),
             input_hz: AtomicU32::new(120),
             external_input_pid: AtomicU32::new(0),
+            hide_cursor: AtomicBool::new(true),
+            cursor_error: AtomicBool::new(false),
+            auto_focus_veyra: AtomicBool::new(false),
+            veyra_focus_error: AtomicU32::new(0),
             video_off: AtomicBool::new(false),
             remb_bps: AtomicU32::new(60_000_000),
             want_nv12: AtomicBool::new(false),

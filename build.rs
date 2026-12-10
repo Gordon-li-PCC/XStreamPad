@@ -40,9 +40,12 @@ fn main() {
         "The supported Windows release target is x86_64-pc-windows-msvc.");
     let root = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").unwrap());
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
-    let version = env::var("CARGO_PKG_VERSION").unwrap();
-    let numbers: Vec<_> = version.split('.').take(3).collect();
-    let numeric = format!("{},{},{},0", numbers[0], numbers[1], numbers[2]);
+    let major = env::var("CARGO_PKG_VERSION_MAJOR").unwrap();
+    let minor = env::var("CARGO_PKG_VERSION_MINOR").unwrap();
+    let patch = env::var("CARGO_PKG_VERSION_PATCH").unwrap();
+    let suffix = env::var("CARGO_PKG_VERSION_PRE").unwrap_or_default();
+    let version = format!("{major}.{minor}.{patch}{suffix}");
+    let numeric = format!("{major},{minor},{patch},0");
     let script = format!(r#"#pragma code_page(65001)
 1 ICON "{icon}"
 1 24 "{manifest}"

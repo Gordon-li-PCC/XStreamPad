@@ -8,8 +8,8 @@ use egui::{Context,Ui};
 use serde::{Serialize,Deserialize};
 #[derive(Clone,Serialize,Deserialize)]
 #[serde(default)]
-pub(super) struct Prefs{background:bool,sounds:bool,volume:u8,wav:[Option<String>;2]}
-impl Default for Prefs{fn default()->Self{Self{background:true,sounds:true,volume:65,wav:[None,None]}}}
+pub(super) struct Prefs{background:bool,sounds:bool,volume:u8,wav:[Option<String>;2],auto_focus_veyra:bool}
+impl Default for Prefs{fn default()->Self{Self{background:true,sounds:true,volume:65,wav:[None,None],auto_focus_veyra:true}}}
 const DLL:&[u8]=include_bytes!("../../assets/runtime/ViGEmClient.dll");
 const DRIVER:&[u8]=include_bytes!("../../assets/runtime/ViGEmBus_1.22.0_x64_x86_arm64.exe");
 const DRIVER_NAME:&str="ViGEmBus_1.22.0_x64_x86_arm64.exe";
@@ -54,10 +54,11 @@ pub(crate) fn dependency_error()->String{
 }
 pub(crate) struct Desktop{
     tutorial:crate::tutorial::Tutorial,
+    features:crate::feature_guide::FeatureGuide,
     offline:bool,waves:[Option<Vec<u8>>;2],sim_driver:bool,
     p:Prefs,dir:PathBuf,ctx:Context,zh:bool,scanner:Option<std::sync::mpsc::Receiver<Vec<String>>>,checked:Option<(String,std::collections::BTreeSet<String>)>,
     notes:Vec<String>,job:Option<std::sync::mpsc::Receiver<String>>,diagnosis:String,confirm_remove:bool,
-    tray:Option<tray::Tray>,error:String
+    tray:Option<tray::Tray>,background_notice:bool,error:String
 }
 impl Desktop {
     pub(crate) fn new(dir:&Path,zh:bool,ctx:Context,offline:bool)->Self{
@@ -69,11 +70,12 @@ impl Desktop {
         let waves=std::array::from_fn(|i|if offline && p.wav[i].is_some(){sound::read_clip(&dir.join(format!("cue-{i}.wav"))).ok().map(|(_,b)|b)}else{None});
         if offline{for i in 0..2{if waves[i].is_none(){p.wav[i]=None;}}}
         if !cfg!(test){if offline{sound::memory(&p,&waves,zh);}else{sound::configure(&p,dir,zh);}}
-        Self{tutorial:crate::tutorial::Tutorial::new(dir),offline,waves,sim_driver:false,p,dir:dir.into(),ctx,zh,scanner:None,checked:None,notes:vec![],job:None,diagnosis:String::new(),confirm_remove:false,tray:None,error:String::new()}
+        Self{tutorial:crate::tutorial::Tutorial::new(dir),features:crate::feature_guide::FeatureGuide::new(dir),offline,waves,sim_driver:false,p,dir:dir.into(),ctx,zh,scanner:None,checked:None,notes:vec![],job:None,diagnosis:String::new(),confirm_remove:false,tray:None,background_notice:false,error:String::new()}
     }
     pub(crate) fn tutorial(&mut self,ui:&mut Ui,frame:&eframe::Frame)->bool{self.tutorial.ui(ui,frame)}
-    pub(crate) fn tutorial_link(&mut self,ui:&Ui){self.tutorial.home_link(ui);}
-    pub(crate) fn close_tutorial(&mut self){self.tutorial.close();}
+    pub(crate) fn tutorial_link(&mut self,ui:&Ui){self.tutorial.home_link(ui);self.features.home_link(ui);}
+    pub(crate) fn close_tutorial(&mut self){self.tutorial.close();self.features.close();}
+    pub(crate) fn auto_focus_veyra(&self)->bool{self.p.auto_focus_veyra}
     fn save(&mut self){if self.offline{return;}if let Err(e)=fs::write(self.dir.join("desktop-cn.json"),serde_json::to_vec_pretty(&self.p).unwrap()){self.error=format!("设置未保存：{e}");}}
     fn save_background(&mut self){
         if !self.offline {self.save();return;}
@@ -91,6 +93,7 @@ impl Desktop {
         if self.offline{sound::memory(&self.p,&self.waves,self.zh);}else{sound::configure(&self.p,&self.dir,self.zh);}
     }
     pub(crate) fn window(&mut self,ctx:&Context,zh:bool){
+        self.features.update(ctx);
         if zh!=self.zh{self.zh=zh;self.configure_sound();}
         if self.tray.is_none() {
             let h=main_window();if h!=0 {self.tray=tray::Tray::new(h);}
@@ -98,11 +101,70 @@ impl Desktop {
         if let Some(t)=self.tray.as_mut(){t.refresh();}
         if zh && self.p.background && !tray::exiting() && ctx.input(|i|i.viewport().close_requested()){
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            if !self.tray.as_ref().is_some_and(|t|t.hide()){
-                // Never hide the last accessible window if Explorer declined the icon.
-                self.error="Windows 通知区域暂不可用，已最小化到任务栏，映射仍可继续。".into();
-                log::info!("notification area unavailable; keeping background session on taskbar");
-                ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+            self.background_notice=true;
+        }
+        if !zh || !self.p.background || tray::exiting(){self.background_notice=false;}
+        if self.background_notice{
+            use crate::theme::{body,bold,text,primary,secondary,KEY,EDGE,INK,LABEL,MUTED,radius};
+            let mut background=false;
+            let mut quit=false;
+            let mut cancel=false;
+            let width=(ctx.content_rect().width()-80.0).clamp(240.0,480.0);
+            let frame=egui::Frame::popup(&ctx.global_style())
+                .fill(KEY).stroke(egui::Stroke::new(1.0,EDGE))
+                .corner_radius(radius::CARD).inner_margin(egui::Margin::same(24));
+            let response=egui::Modal::new(egui::Id::unique("close-to-background-notice")).frame(frame).show(ctx,|ui|{
+                ui.set_width(width);
+                // Areas remember their previous size; allow the scroll viewport to grow after a resize.
+                let max_height=(ctx.content_rect().height()-96.0).max(100.0);
+                ui.set_max_height(max_height);
+                egui::ScrollArea::vertical().max_height(max_height)
+                    .auto_shrink([false,true]).show(ui,|ui|{
+                    ui.label(text("关闭 X流柄",bold(24.0),INK));
+                    ui.add_space(8.0);
+                    ui.label(text("已开启「关闭窗口后在后台运行」",body(14.0),MUTED));
+                    ui.add_space(20.0);
+                    ui.label(text("后台运行会收起窗口，键鼠映射仍可继续使用。",body(16.0),LABEL));
+                    ui.add_space(6.0);
+                    ui.label(text("双击托盘图标恢复窗口；右键菜单可彻底退出。",body(14.0),MUTED));
+                    ui.add_space(12.0);
+                    ui.label(text("直接退出将关闭 X流柄，并停止键鼠映射。",body(14.0),MUTED));
+                    ui.add_space(24.0);
+                    let available=ui.available_width();
+                    if available>=432.0{
+                        ui.horizontal(|ui|{
+                            ui.spacing_mut().item_spacing.x=12.0;
+                            let button_width=(available-24.0)/3.0;
+                            cancel=secondary(ui,"取消",button_width).clicked();
+                            quit=secondary(ui,"直接退出",button_width).clicked();
+                            background=primary(ui,"后台运行",button_width).clicked();
+                        });
+                    }else{
+                        background=primary(ui,"后台运行",available).clicked();
+                        ui.add_space(6.0);
+                        ui.horizontal(|ui|{
+                            ui.spacing_mut().item_spacing.x=12.0;
+                            let button_width=(available-12.0)/2.0;
+                            quit=secondary(ui,"直接退出",button_width).clicked();
+                            cancel=secondary(ui,"取消",button_width).clicked();
+                        });
+                    }
+                });
+            });
+            if quit{
+                self.background_notice=false;
+                tray::request_exit();
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }else if background{
+                self.background_notice=false;
+                if !self.tray.as_ref().is_some_and(|t|t.hide()){
+                    // Never hide the last accessible window if Explorer declined the icon.
+                    self.error="Windows 通知区域暂不可用，已最小化到任务栏，映射仍可继续。".into();
+                    log::info!("notification area unavailable; keeping background session on taskbar");
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+                }
+            }else if cancel || response.should_close(){
+                self.background_notice=false;
             }
         }
         if !self.error.is_empty(){egui::Window::new("操作提示").collapsible(false).show(ctx,|ui|{ui.label(&self.error);if ui.button("知道了").clicked(){self.error.clear();}});}
@@ -133,8 +195,12 @@ impl Desktop {
     pub(crate) fn options(&mut self,ui:&mut Ui){
         ui.heading("更多设置");ui.separator();
         if ui.checkbox(&mut self.p.background,"关闭窗口后在后台运行").changed(){self.save_background();}
-        ui.label("运行时任务栏通知区域会显示 X流柄（也可能在展开的图标中）。开启后，点 × 收到系统托盘。双击托盘图标可恢复窗口，右键选择「退出 X流柄」可退出。若 Windows 不允许显示托盘图标，点 × 会最小化到任务栏。关闭此选项时，点 × 直接退出。");
+        ui.label("运行时任务栏通知区域会显示 X流柄（也可能在展开的图标中）。开启后，点 × 会先提示后台运行，确认后收到系统托盘，也可选择「直接退出」。双击托盘图标可恢复窗口，右键选择「退出 X流柄」可退出。若 Windows 不允许显示托盘图标，确认后会最小化到任务栏。关闭此选项时，点 × 直接退出。");
         if self.offline{ui.label("下次启动会记住此开关。键位、灵敏度等其他测试改动仍只在本次有效。");}
+        ui.add_space(15.);ui.heading("映射窗口");
+        if ui.checkbox(&mut self.p.auto_focus_veyra,"映射自动发起 Veyra 为前端").changed(){self.save();}
+        ui.label("启用映射时，优先将已打开的 Veyra 切到前台并接收键鼠输入。电脑模式、采集卡模式和 Veyra 联动共用此开关；没有打开 Veyra 时，直连模式继续使用本软件窗口。");
+        ui.small("电视模式未勾选采集卡时，使用串流页上的独立开关，默认关闭，仅本次会话生效。PS 电脑画面使用自己的串流窗口。");
         ui.add_space(15.);ui.heading("映射提示音");
         let mut changed=ui.checkbox(&mut self.p.sounds,"启用 / 挂起时播放声音").changed();
         changed|=ui.add(egui::Slider::new(&mut self.p.volume,0..=100).suffix("%").text("音量")).changed();

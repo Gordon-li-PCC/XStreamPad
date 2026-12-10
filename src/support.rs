@@ -82,8 +82,6 @@ impl SupportPanel {
         });
         theme::group(ui, |ui| {
             egui::Frame::new().inner_margin(12).show(ui, |ui| {
-                ui.label(RichText::new(concat!("XStreamPad ", env!("CARGO_PKG_VERSION")))
-                    .font(body(12.0)).color(MUTED));
                 ui.label(RichText::new(crate::i18n::t("项目仓库")).font(bold(14.0)).color(INK));
                 ui.add_enabled_ui(enabled, |ui| {
                     ui.hyperlink_to(RichText::new("Gordon-li-PCC / XStreamPad").font(body(12.0)), REPOSITORY);

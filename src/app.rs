@@ -24,6 +24,8 @@ use crate::stream::{run_session, Phase, Shared, StreamConfig, VideoFrame};
 use crate::theme::{self, *};
 use crate::xhome::{ConsoleInfo, XHome};
 
+mod ps;
+
 const KEY_RELEASE: egui::Key = egui::Key::F8;
 const KEY_FINDER: egui::Key = egui::Key::F6;
 const KEY_HUD: egui::Key = egui::Key::F7;
@@ -172,10 +174,13 @@ struct Bg {
     device_code: Option<DeviceCode>,
     consoles: Option<Result<Vec<ConsoleInfo>, String>>,
     consoles_loading: bool,
+    ps_consoles: Option<Result<Vec<crate::ps_discovery::Console>, String>>,
+    ps_consoles_loading: bool,
     toasts: Vec<(String, bool)>,
 }
 
 struct Session {
+    playstation: bool,
     native_input: Option<crate::native_input::NativeInput>,
     paused: bool,
     /// 串流页的灵敏度面板是否展开。
@@ -331,6 +336,8 @@ pub struct XStreamPadApp {
     login_skipped: bool,
     bg: Arc<Mutex<Bg>>,
     session: Option<Session>,
+    ps: Option<crate::ps::Controller>,
+    ps_panel: ps::Panel,
     editor: Editor,
     toasts: Vec<(String, bool, Instant)>,
     /// --play: start the last console in the last mode as soon as consoles are known.
@@ -415,6 +422,8 @@ impl XStreamPadApp {
                 ..Default::default()
             })),
             session: None,
+            ps: None,
+            ps_panel: ps::Panel::default(),
             editor: Editor {
                 selected: Some(0),
                 ..Default::default()
@@ -436,7 +445,7 @@ impl XStreamPadApp {
     }
 
     fn guest_mode(&self) -> bool {
-        !self.bg.lock().unwrap().signed_in
+        !self.bg.lock().unwrap().signed_in && !self.ps.as_ref().is_some_and(|ps| ps.snapshot().account.is_some())
     }
 
     fn toast(&mut self, msg: impl Into<String>, error: bool) {
@@ -564,6 +573,24 @@ impl XStreamPadApp {
         });
     }
 
+    /// Discover PlayStation consoles on the local IPv4 network.
+    fn load_ps_consoles(&self) {
+        {
+            let mut b = self.bg.lock().unwrap();
+            if b.ps_consoles_loading { return; }
+            b.ps_consoles_loading = true;
+        }
+        let bg = self.bg.clone();
+        let ctx = self.ctx.clone();
+        self.rt.spawn_blocking(move || {
+            let result = crate::ps_discovery::discover().map_err(|e| format!("{e}"));
+            let mut b = bg.lock().unwrap();
+            b.ps_consoles_loading = false;
+            b.ps_consoles = Some(result);
+            ctx.request_repaint();
+        });
+    }
+
     /// The consoles for the chosen console type, and whether they're still being looked up.
     fn console_state(&self) -> (Option<Result<Vec<ConsoleInfo>, String>>, bool) {
         let b = self.bg.lock().unwrap();
@@ -601,6 +628,10 @@ impl XStreamPadApp {
         let shared = Shared::new(Mapper::new(profile));
         if local_output { shared.set(Phase::Starting,"Starting local virtual controller"); }
         let capture_card = self.settings.capture_card_active();
+        shared.hide_cursor.store(local_output || mode == PlayMode::Pc || capture_card,
+            std::sync::atomic::Ordering::Release);
+        shared.auto_focus_veyra.store((local_output || mode == PlayMode::Pc || capture_card)
+            && self.desktop.auto_focus_veyra(), std::sync::atomic::Ordering::Release);
         shared.external_input_pid.store(external_pid, std::sync::atomic::Ordering::Release);
         shared.video_off.store(capture_card, std::sync::atomic::Ordering::Relaxed);
         if capture_card { shared.remb_bps.store(600_000, std::sync::atomic::Ordering::Relaxed); }
@@ -627,7 +658,7 @@ impl XStreamPadApp {
         let repaint: crate::stream::Repaint = Arc::new(move || ctx.request_repaint());
         let native_input = crate::native_input::NativeInput::start(shared.clone(), repaint.clone());
         if local_output && native_input.is_none() {
-            self.toast(crate::i18n::t("Veyra 联动需要独立输入采集，初始化失败。请重新启动 X流柄。").to_string(), true);
+            self.toast(crate::i18n::t("Veyra 联动需要独立输入采集，初始化失败。请重新启动测试版。").to_string(), true);
             return;
         }
         if local_output {
@@ -647,6 +678,7 @@ impl XStreamPadApp {
         }
         crate::desktop_cn::tray::state(1);
         self.session = Some(Session {
+            playstation: false,
             native_input,
             paused: false,
             sens_panel: false,
@@ -676,6 +708,7 @@ impl XStreamPadApp {
     fn end_session(&mut self, ctx: &egui::Context) {
         if let Some(s) = self.session.take() {
             s.shared.stop();
+            if s.playstation { if let Some(ps) = &self.ps { ps.cancel(); } }
             if let Some(e) = s.shared.status().error {
                 self.toast(e, true);
             }
@@ -697,14 +730,14 @@ fn grab_capture(ctx: &egui::Context) {
     ctx.send_viewport_cmd(ViewportCommand::CursorVisible(false));
 }
 
-fn grab_capture_of(ctx: &egui::Context, id: egui::ViewportId) {
+fn grab_capture_of(ctx: &egui::Context, id: egui::ViewportId, hide_cursor: bool) {
     let mode = if cfg!(target_os = "macos") {
         egui::CursorGrab::Locked
     } else {
         egui::CursorGrab::Confined
     };
     ctx.send_viewport_cmd_to(id, ViewportCommand::CursorGrab(mode));
-    ctx.send_viewport_cmd_to(id, ViewportCommand::CursorVisible(false));
+    ctx.send_viewport_cmd_to(id, ViewportCommand::CursorVisible(!hide_cursor));
 }
 
 fn release_capture(ctx: &egui::Context) {
@@ -934,7 +967,7 @@ impl eframe::App for XStreamPadApp {
         }
         if self.session.is_some() {
             self.session_ui(ui, &ctx, frame);
-        } else if !signed_in && !self.login_skipped {
+        } else if !signed_in && self.guest_mode() && !self.login_skipped {
             let enter = self.nav.show(&ctx, View::SignIn);
             self.nav.back_fade(&ctx, None);
             top_bar(ui, None, None, 1.0);
@@ -985,6 +1018,7 @@ impl eframe::App for XStreamPadApp {
                 Page::Dependencies => app.desktop.dependencies(ui),
             });
         }
+        self.ps_window(&ctx);
         self.toasts_ui(&ctx);
         self.autosave();
     }
@@ -1018,6 +1052,9 @@ impl XStreamPadApp {
 impl XStreamPadApp {
     fn status_line(&self) -> String {
         if !self.bg.lock().unwrap().signed_in {
+            if let Some(account) = self.ps.as_ref().and_then(|ps|ps.snapshot().account) {
+                return format!("PSN · {account} · {} · {} Hz 输入", self.profile().name, self.settings.input_hz);
+            }
             return crate::i18n::t("未登录 · 登录后解锁全部功能").to_string();
         }
         let consoles = if self.settings.external_mapping {
@@ -1344,6 +1381,9 @@ impl XStreamPadApp {
             ui.vertical_centered(|ui| {
                 skip = secondary(ui, crate::i18n::t("跳过"), 140.0).clicked();
                 hint(ui, crate::i18n::t("跳过后可查看首页，登录后解锁全部功能。"));
+                if secondary(ui, "PlayStation 登录 / 配对（测试）", 300.0).clicked() {
+                    self.open_ps();
+                }
             });
             ui.add_space(space::L);
             section(ui, crate::i18n::t("开始之前"));
@@ -1404,6 +1444,16 @@ impl XStreamPadApp {
     }
 
     fn home_page(&mut self, ui: &mut Ui) {
+        let should_scan_ps = self.bg.lock().unwrap().ps_consoles.is_none();
+        if should_scan_ps { self.load_ps_consoles(); }
+        let (ps_consoles, ps_loading) = {
+            let b = self.bg.lock().unwrap();
+            (b.ps_consoles.clone(), b.ps_consoles_loading)
+        };
+        let ps_list = ps_consoles.as_ref().and_then(|result| result.as_ref().ok()).cloned().unwrap_or_default();
+        let ps_error = ps_consoles.and_then(Result::err);
+        let mut refresh_ps = false;
+        let mut choose_ps: Option<String> = None;
         let guest = self.guest_mode();
         let (consoles, loading) = self.console_state();
         if !self.settings.external_mapping && consoles.is_none() && !loading {
@@ -1545,7 +1595,63 @@ impl XStreamPadApp {
 
         if !crate::i18n::is_en() { self.desktop.home(ui, &p, guest); }
         self.desktop.tutorial_link(ui);
-        ui.add_enabled_ui(!guest, |ui| {
+
+        // LAN-discovered PlayStation hosts remain visible on the home page so
+        // testers can verify discovery without entering the Xbox account flow.
+        egui::Area::new(egui::Id::unique("ps-lan-discovery"))
+            .anchor(egui::Align2::RIGHT_BOTTOM, [-20.0, -46.0])
+            .order(egui::Order::Foreground)
+            .show(ui.ctx(), |ui| {
+                egui::Frame::new()
+                    .fill(KEY)
+                    .stroke(Stroke::new(1.0, EDGE))
+                    .corner_radius(CornerRadius::same(12))
+                    .inner_margin(Margin::same(12))
+                    .show(ui, |ui| {
+                        ui.set_width(300.0);
+                        ui.horizontal(|ui| {
+                            ui.label(RichText::new("PS 局域网主机").font(bold(15.0)).color(INK));
+                            if ui.small_button(if ps_loading { "搜索中…" } else { "刷新" }).clicked() {
+                                refresh_ps = true;
+                            }
+                            if ui.small_button("登录 / 配对").clicked() { self.open_ps(); }
+                        });
+                        ui.add_space(4.0);
+                        if let Some(error) = &ps_error {
+                            ui.label(RichText::new(format!("局域网搜索失败：{error}")).font(body(12.0)).color(SIGNAL_TEXT));
+                        } else if ps_list.is_empty() {
+                            ui.label(RichText::new(if ps_loading { "正在广播搜索 PS4 / PS5…" } else { "暂未发现主机。请确认电脑与主机在同一局域网，并已启用远程游玩。" }).font(body(12.0)).color(LABEL));
+                        }
+                        for console in &ps_list {
+                            let key = format!("{}:{}", console.id, console.address);
+                            let selected = self.settings.ps_last_host == key;
+                            let label = format!("{} · {}  ({})", console.model.label(), console.name, console.address);
+                            if ui.selectable_label(selected, label).clicked() {
+                                choose_ps = Some(key);
+                            }
+                        }
+                        if !self.settings.ps_last_host.is_empty() {
+                            let found = ps_list.iter().any(|console| self.settings.ps_last_host == format!("{}:{}", console.id, console.address));
+                            ui.separator();
+                            ui.label(RichText::new(if found { "已选设备 · 已同步" } else { "已选设备 · 当前广播未发现" }).font(body(12.0)).color(if found { OK } else { MUTED }));
+                        }
+                    });
+            });
+        if refresh_ps {
+            self.bg.lock().unwrap().ps_consoles = None;
+            self.load_ps_consoles();
+        }
+        if let Some(key) = choose_ps {
+            if let Some(console) = ps_list.iter().find(|c| key == format!("{}:{}",c.id,c.address)) {
+                self.ps_panel.address = console.address.to_string();
+                self.ps_panel.generation = if console.model == crate::ps_discovery::Model::Ps5 { 5 } else { 4 };
+                self.ps_panel.chosen = console.id.clone();
+            }
+            self.settings.ps_last_host = key;
+            self.save_settings();
+        }
+        let xbox_signed_in=self.bg.lock().unwrap().signed_in;
+        ui.add_enabled_ui(!guest && xbox_signed_in, |ui| {
             ui.add_space((ui.available_height() * 0.24).max(30.0));
             ui.vertical_centered(|ui| {
                 ui.spacing_mut().item_spacing.y = 14.0;
@@ -3633,12 +3739,26 @@ impl XStreamPadApp {
     // ------------------------------------------------------------------ session
 
     fn session_ui(&mut self, ui: &mut Ui, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        if self.session.as_ref().is_some_and(|s|s.shared.cursor_error.swap(false, std::sync::atomic::Ordering::AcqRel)) {
+            self.toast("Windows 未能隐藏其他软件前台的鼠标。映射仍可使用；可按 F8 挂起并恢复鼠标。", true);
+        }
+        let focus_error=self.session.as_ref().map_or(0,|s|s.shared.veyra_focus_error.swap(0,std::sync::atomic::Ordering::AcqRel));
+        match focus_error {
+            1 => self.toast("未找到可用的 Veyra 主窗口。请先打开 Veyra，再启用映射。",true),
+            2 => self.toast("未能将 Veyra 切到前台，映射仍为挂起状态。请点击 Veyra 后按 F8 重试，并检查两款软件是否以相同权限运行。",true),
+            3 => self.toast("Veyra 的运行权限高于 X流柄。请让两款软件以相同的普通用户权限运行，再启用映射。",true),
+            _ => {}
+        }
         // 左上角：和首页一致的状态面板（只读显示）
         {
-            let (signed_in, gamertag) = {
+            let (mut signed_in, mut gamertag) = {
                 let b = self.bg.lock().unwrap();
                 (b.signed_in, b.gamertag.clone())
             };
+            if self.session.as_ref().is_some_and(|s|s.playstation) {
+                gamertag = self.ps.as_ref().and_then(|ps|ps.snapshot().account);
+                signed_in = gamertag.is_some();
+            }
             let account = gamertag.unwrap_or_else(|| {
                 if signed_in {
                     crate::i18n::t("读取中…").to_string()
@@ -3935,9 +4055,9 @@ impl XStreamPadApp {
             status_bar(ui, &line);
         }
 
-        let console_word: &str = "Xbox";
+        let console_word: &str = if s.playstation { "PlayStation" } else { "Xbox" };
         // The name of PC Play's own window, as its title bar shows it.
-        let window_word: &str = "Xbox";
+        let window_word: &str = if s.playstation { "PlayStation" } else { "Xbox" };
         egui::CentralPanel::default()
             .frame(page_frame())
             .show(ui, |ui| entering(ui, enter, |ui| {
@@ -3948,10 +4068,11 @@ impl XStreamPadApp {
                             let steps = if s.local_output {vec![
                                 (Phase::Starting, crate::i18n::t("本地虚拟手柄输出")),
                             ]} else {vec![
-                                (Phase::Starting, crate::i18n::t("请求 Xbox 开启会话")),
+                                (Phase::Starting, crate::i18n::t(if s.playstation {"请求 PS 开启会话"} else {"请求 Xbox 开启会话"})),
                                 (Phase::WaitingForConsole, crate::i18n::t("等待你的主机")),
                                 (Phase::Connecting, crate::i18n::t("通过家庭网络连接")),
                             ]};
+                            if s.playstation && ui.button("PS 主机登录密码 / 连接详情").clicked() { self.ps_panel.open=true; }
                             let cur = steps
                                 .iter()
                                 .position(|(p, _)| *p == status.phase)
@@ -4093,6 +4214,21 @@ impl XStreamPadApp {
                             ui.label("如果还连着实体手柄，请先核对 Veyra 选中的设备；若输入互相干扰，可暂时拔掉实体手柄。");
                             return;
                         }
+                        if s.mode == PlayMode::Tv && !s.capture_card && !s.local_output {
+                            let mut hidden = s.shared.hide_cursor.load(std::sync::atomic::Ordering::Acquire);
+                            if ui.checkbox(&mut hidden, crate::i18n::t("隐藏鼠标")).changed() {
+                                s.shared.hide_cursor.store(hidden, std::sync::atomic::Ordering::Release);
+                                if s.captured {
+                                    ctx.send_viewport_cmd(ViewportCommand::CursorVisible(!hidden));
+                                }
+                            }
+                            ui.label(RichText::new("仅映射启用时生效；F8 挂起后恢复。只在本次会话保留。").font(body(12.0)).color(MUTED));
+                            let mut focus = s.shared.auto_focus_veyra.load(std::sync::atomic::Ordering::Acquire);
+                            if ui.checkbox(&mut focus,"映射自动发起 Veyra 为前端").changed() {
+                                s.shared.auto_focus_veyra.store(focus, std::sync::atomic::Ordering::Release);
+                            }
+                            ui.label(RichText::new("默认关闭，独立于更多设置；仅本次会话生效。").font(body(12.0)).color(MUTED));
+                        }
                         if s.local_output {
                             ui.label(RichText::new(crate::i18n::t("本软件不连接 Xbox，不接收画面。关闭联动不会结束 Veyra 串流。")).font(body(13.0)).color(LABEL));
                             ui.label(RichText::new(crate::i18n::t("若同时连接了实体手柄，请在 Veyra 中选择虚拟 Xbox 360 手柄。")).font(body(13.0)).color(LABEL));
@@ -4132,50 +4268,52 @@ impl XStreamPadApp {
                                 low_toggle = Some(true);
                             }
                         });
-                        ui.add_space(6.0);
-                        let video_off_now = s
-                            .shared
-                            .video_off
-                            .load(std::sync::atomic::Ordering::Relaxed);
-                        centered_row(ui, 300.0, |ui| {
-                            if video_off_button(ui, video_off_now, low_now).clicked() && low_now {
-                                let nv = !video_off_now;
-                                s.shared
-                                    .video_off
-                                    .store(nv, std::sync::atomic::Ordering::Relaxed);
-                                let bps = if nv {
-                                    600_000
-                                } else if low_now {
-                                    4_000_000
-                                } else {
-                                    60_000_000
-                                };
-                                s.shared
-                                    .remb_bps
-                                    .store(bps, std::sync::atomic::Ordering::Relaxed);
-                            }
-                        });
-                        ui.add_space(6.0);
-                        centered_row(ui, 300.0, |ui| {
-                            if button3d(ui, crate::i18n::t("重载解码器"), 180.0, KEY, EDGE, true).clicked() {
-                                reload_stream = true;
-                            }
-                        });
-                        ui.add_space(4.0);
-                        ui.label(
-                            RichText::new(
-                                crate::i18n::t("（通过关掉画面）优化键鼠的控制延迟，该选项仅在「低延迟键鼠」模式中可用"),
-                            )
-                            .font(mono(11.0))
-                            .color(MUTED),
-                        );
-                        ui.label(
-                            RichText::new(
-                                crate::i18n::t("重新连接串流，使显卡解码设置生效。"),
-                            )
-                            .font(mono(11.0))
-                            .color(MUTED),
-                        );
+                        if s.mode == PlayMode::Pc {
+                            ui.add_space(6.0);
+                            let video_off_now = s
+                                .shared
+                                .video_off
+                                .load(std::sync::atomic::Ordering::Relaxed);
+                            centered_row(ui, 300.0, |ui| {
+                                if video_off_button(ui, video_off_now, low_now).clicked() && low_now {
+                                    let nv = !video_off_now;
+                                    s.shared
+                                        .video_off
+                                        .store(nv, std::sync::atomic::Ordering::Relaxed);
+                                    let bps = if nv {
+                                        600_000
+                                    } else if low_now {
+                                        4_000_000
+                                    } else {
+                                        60_000_000
+                                    };
+                                    s.shared
+                                        .remb_bps
+                                        .store(bps, std::sync::atomic::Ordering::Relaxed);
+                                }
+                            });
+                            ui.add_space(6.0);
+                            centered_row(ui, 300.0, |ui| {
+                                if button3d(ui, crate::i18n::t("重载解码器"), 180.0, KEY, EDGE, true).clicked() {
+                                    reload_stream = true;
+                                }
+                            });
+                            ui.add_space(4.0);
+                            ui.label(
+                                RichText::new(
+                                    crate::i18n::t("（通过关掉画面）优化键鼠的控制延迟，该选项仅在「低延迟键鼠」模式中可用"),
+                                )
+                                .font(mono(11.0))
+                                .color(MUTED),
+                            );
+                            ui.label(
+                                RichText::new(
+                                    crate::i18n::t("重新连接串流，使显卡解码设置生效。"),
+                                )
+                                .font(mono(11.0))
+                                .color(MUTED),
+                            );
+                        }
                         ui.add_space(4.0);
                         ui.label(
                             RichText::new(format!("{pname} · {layer}"))
@@ -4211,7 +4349,7 @@ impl XStreamPadApp {
             }));
 
         if !pc_window {
-            if s.captured {
+            if s.captured && crate::native_input::foreground_is_ours() {
                 live_frame(ctx);
             }
             finder_overlay(ctx, s);
@@ -4225,21 +4363,25 @@ impl XStreamPadApp {
                 if !s.player_closed {
                     ctx.send_viewport_cmd_to(player_id(), ViewportCommand::Close);
                     s.player_closed = true;
-                    if s.captured {
+                    if s.captured && crate::native_input::foreground_is_ours() {
                         s.mods = ctx.input(|i| i.modifiers);
-                        grab_capture(ctx);
+                        grab_capture_of(ctx, egui::ViewportId::ROOT, s.shared.hide_cursor.load(std::sync::atomic::Ordering::Acquire));
                     }
                 }
             } else {
-                if s.player_closed && s.captured {
+                if s.player_closed && s.captured && crate::native_input::foreground_is_ours() {
                     // Transfer capture back to the player when its picture is reopened.
                     release_capture(ctx);
                     ctx.send_viewport_cmd(ViewportCommand::Fullscreen(false));
                     ctx.send_viewport_cmd_to(player_id(), ViewportCommand::Focus);
-                    grab_capture_of(ctx, player_id());
+                    grab_capture_of(ctx, player_id(), s.shared.hide_cursor.load(std::sync::atomic::Ordering::Acquire));
                 }
                 s.player_closed = false;
                 let r = player_window(ctx, s, connected, &layer, &legend);
+                if s.playstation && !end && !r.end && connected && !s.player_closed && frames > self.ps_panel.presented_frame {
+                    self.ps_panel.presented_frame=frames;
+                    if let Some(ps)=&self.ps { ps.video_presented(); }
+                }
                 end |= r.end;
                 start_capture |= r.capture;
                 if r.save.is_some() {
@@ -4252,7 +4394,7 @@ impl XStreamPadApp {
             resume_mapping(s, ctx);
         }
         if pc_window && session_input_in_root(s) {
-            if s.captured {
+            if s.captured && crate::native_input::foreground_is_ours() {
                 live_frame(ctx);
             }
             finder_overlay(ctx, s);
@@ -4303,6 +4445,14 @@ impl XStreamPadApp {
             self.toast(crate::i18n::t("此显卡无法运行这些画面设置。现在显示普通画面。"), true);
         }
         if reload_stream && !end {
+            if self.session.as_ref().is_some_and(|s|s.playstation) {
+                if let Some(console) = self.ps.as_ref().and_then(|ps|ps.snapshot().paired.into_iter().find(|c| self.session.as_ref().is_some_and(|s|s.console.server_id==c.id))) {
+                    self.ps_panel.pending_start=Some(console);
+                    self.end_session(ctx);
+                    self.toast("正在重新连接 PS 会话与画面…",false);
+                }
+                return;
+            }
             let (console, mode) = match self.session.as_ref() {
                 Some(s) => (s.console.clone(), s.mode),
                 None => {
@@ -4365,7 +4515,7 @@ fn player_window(
 ) -> PlayerResult {
     let mut out = PlayerResult::default();
     let builder = egui::ViewportBuilder::default()
-        .with_title(format!("{} – Xbox", crate::i18n::t("X流柄")))
+        .with_title(format!("{} – {}", crate::i18n::t("X流柄"), if s.playstation {"PlayStation"} else {"Xbox"}))
         .with_inner_size([1280.0, 720.0])
         .with_min_inner_size([480.0, 270.0]);
     ctx.show_viewport_immediate(player_id(), builder, |ui, _class| {
@@ -4427,7 +4577,7 @@ fn player_window(
                         if connected {
                             crate::i18n::t("正在等待画面…")
                         } else {
-                            crate::i18n::t("正在连接你的 Xbox…")
+                            crate::i18n::t(if s.playstation {"正在连接你的 PS…"} else {"正在连接你的 Xbox…"})
                         },
                         body(18.0),
                         Color32::from_gray(170),
@@ -4437,7 +4587,7 @@ fn player_window(
                     out.capture = true;
                 }
             });
-        if s.captured {
+        if s.captured && crate::native_input::foreground_is_ours() {
             live_frame(&pctx);
         }
         session_overlays(&pctx, s, connected);
@@ -4458,6 +4608,7 @@ fn session_input_in_root(s: &Session) -> bool {
 }
 
 fn suspend_mapping(s: &mut Session, ctx: &egui::Context) {
+    if let Some(input)=&s.native_input { input.cancel_resume(); }
     if s.captured { crate::desktop_cn::sound::transition(false); }
     s.captured = false;
     s.paused = true;
@@ -4475,12 +4626,23 @@ fn release_session_windows(ctx: &egui::Context) {
 }
 
 fn resume_mapping(s: &mut Session, ctx: &egui::Context) {
+    let auto_veyra = s.shared.auto_focus_veyra.load(std::sync::atomic::Ordering::Acquire);
+    if auto_veyra && s.native_input.as_ref().is_some_and(|input|input.resume_in_veyra()) {
+        // Activation and capture happen together on the independent worker. Do
+        // not focus our player while Windows is restoring the Veyra window.
+        for id in [egui::ViewportId::ROOT,player_id()] {
+            ctx.send_viewport_cmd_to(id,ViewportCommand::CursorGrab(egui::CursorGrab::None));
+            ctx.send_viewport_cmd_to(id,ViewportCommand::CursorVisible(true));
+        }
+        s.mods=egui::Modifiers::default();
+        return;
+    }
+    if let Some(input)=&s.native_input { input.cancel_resume(); }
     if s.local_output {
-        // Veyra only polls controllers while it is foreground. Never steal its focus.
-        if !crate::native_input::focus_veyra(s.shared.external_input_pid.load(std::sync::atomic::Ordering::Acquire)) {
+        if !s.native_input.as_ref().is_some_and(|input|input.resume_foreground()) {
             return;
         }
-        crate::desktop_cn::bridge_state(&s.shared,true);
+        crate::desktop_cn::sound::transition(true);
         s.captured = true;
         s.paused = false;
         return;
@@ -4492,10 +4654,9 @@ fn resume_mapping(s: &mut Session, ctx: &egui::Context) {
     s.mods = egui::Modifiers::default();
     let id = if session_input_in_root(s) { egui::ViewportId::ROOT } else { player_id() };
     ctx.send_viewport_cmd_to(id, ViewportCommand::Focus);
-    grab_capture_of(ctx, id);
+    grab_capture_of(ctx, id, s.shared.hide_cursor.load(std::sync::atomic::Ordering::Acquire));
     if session_input_in_root(s) {
         s.mods = ctx.input(|i| i.modifiers);
-        ctx.send_viewport_cmd_to(id, ViewportCommand::Fullscreen(true));
     }
 }
 
@@ -5866,6 +6027,7 @@ mod tests {
         shared.set(Phase::Connected, "Test connection");
         shared.set_mapping_enabled(false);
         Session {
+            playstation: false,
             native_input: None,
             paused: false, sens_panel: false, player_closed: false, shared,
             console: ConsoleInfo { server_id: "test".into(), name: "Test".into(),
@@ -5885,6 +6047,71 @@ mod tests {
 
     fn key_event(key: egui::Key, pressed: bool, repeat: bool) -> egui::Event {
         egui::Event::Key { key, physical_key: Some(key), pressed, repeat, modifiers: Default::default() }
+    }
+
+    #[test]
+    fn mapping_never_forces_fullscreen_from_button_and_f8() {
+        for from_hotkey in [false, true] {
+            for (mode, video_off, capture_card) in [
+                (PlayMode::Tv, false, false), (PlayMode::Tv, true, true),
+                (PlayMode::Pc, false, false), (PlayMode::Pc, true, false),
+            ] {
+                let ctx = egui::Context::default();
+                let mut s = input_session(mode);
+                s.capture_card = capture_card;
+                s.shared.video_off.store(video_off, std::sync::atomic::Ordering::Relaxed);
+                let input = egui::RawInput {
+                    events: if from_hotkey { vec![key_event(KEY_RELEASE, true, false)] } else { vec![] },
+                    ..Default::default()
+                };
+                let output = crate::test_frame(&ctx, input, |ui| {
+                    if from_hotkey {
+                        let result = session_input(&mut s, ui.ctx(), true);
+                        if result.capture { resume_mapping(&mut s, ui.ctx()); }
+                    } else {
+                        resume_mapping(&mut s, ui.ctx());
+                    }
+                });
+                assert!(s.captured && !s.paused && s.shared.mapping_enabled());
+                assert!(!output.viewport_output.values().any(|v| v.commands.iter()
+                    .any(|c| matches!(c, ViewportCommand::Fullscreen(true)))),
+                    "Mapping must not force fullscreen (hotkey={from_hotkey}, video_off={video_off}, capture_card={capture_card})");
+            }
+        }
+    }
+
+    #[test]
+    fn background_f8_keeps_all_direct_modes_hidden_and_tracks_mapping_state() {
+        use crate::native_input::{NativeInput, Command};
+        for (mode, video_off, capture_card) in [
+            (PlayMode::Tv, false, false), (PlayMode::Tv, true, true),
+            (PlayMode::Pc, false, false), (PlayMode::Pc, true, false),
+        ] {
+        let ctx = egui::Context::default();
+        let mut s = input_session(mode);
+        s.capture_card = capture_card;
+        s.shared.video_off.store(video_off, std::sync::atomic::Ordering::Relaxed);
+        for enabled in [true, false, true] {
+            // The input worker applies background F8 before the GUI receives the command.
+            s.shared.set_mapping_enabled(enabled);
+            s.native_input = Some(NativeInput::test_commands(vec![Command::BridgeChanged]));
+            let mut input = egui::RawInput::default();
+            let viewport = input.viewports.entry(egui::ViewportId::ROOT).or_default();
+            viewport.minimized = Some(true);
+            viewport.focused = Some(false);
+            viewport.fullscreen = Some(false);
+            let output = crate::test_frame(&ctx, input, |ui| {
+                assert!(!session_input(&mut s, ui.ctx(), true).capture);
+            });
+            assert_eq!(s.captured, enabled);
+            assert_eq!(s.paused, !enabled);
+            assert_eq!(s.shared.mapping_enabled(), enabled);
+            assert!(!output.viewport_output.values().any(|v| v.commands.iter().any(|c|
+                matches!(c, ViewportCommand::Fullscreen(true) | ViewportCommand::Focus
+                    | ViewportCommand::Minimized(false) | ViewportCommand::Visible(true)))),
+                "background F8 must not restore, focus, or fullscreen the window");
+        }
+        }
     }
 
     #[test]

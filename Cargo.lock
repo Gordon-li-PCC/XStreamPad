@@ -6993,7 +6993,7 @@ checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 
 [[package]]
 name = "xstreampad"
-version = "1.1.0"
+version = "1.2.1-c"
 dependencies = [
  "anyhow",
  "bytes",
@@ -7013,6 +7013,7 @@ dependencies = [
  "rustls",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "tokio",
  "url",
  "uuid",

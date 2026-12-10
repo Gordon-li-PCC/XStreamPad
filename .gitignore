@@ -13,6 +13,8 @@
 /profiles/
 /portable.flag
 **/xbox-tokens.json
+**/ps-credentials.bin
+**/ps-cache/
 **/settings.json
 **/app.ron
 *.log

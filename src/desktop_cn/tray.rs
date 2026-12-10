@@ -12,6 +12,7 @@ static STATE:AtomicU8=AtomicU8::new(0);
 static DISPLAYED:AtomicU8=AtomicU8::new(255);
 pub(crate) fn state(n:u8){STATE.store(n,Ordering::Release);}
 pub(crate) fn exiting()->bool{EXIT.load(Ordering::Acquire)}
+pub(crate) fn request_exit(){EXIT.store(true,Ordering::Release);}
 // All copies and future versions share one instance in this Windows session.
 const INSTANCE_KEY:&str="XStreamPad.Desktop.Singleton";
 fn key()->&'static str{INSTANCE_KEY}
@@ -78,7 +79,7 @@ unsafe extern "system" fn proc(h:HWND,msg:u32,wp:WPARAM,lp:LPARAM)->LRESULT{unsa
     let root=GetWindowLongPtrW(h,GWLP_USERDATA) as HWND;
     match msg{
         OPEN|QUIT if !root.is_null()=>{
-            if msg==QUIT{EXIT.store(true,Ordering::Release);}
+            if msg==QUIT{request_exit();}
             ShowWindowAsync(root,SW_RESTORE);SetForegroundWindow(root);
             if msg==QUIT{PostMessageW(root,WM_CLOSE,0,0);}return 0;
         }

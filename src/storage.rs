@@ -47,12 +47,13 @@ pub struct Settings {
     pub lang_en: bool,
     pub show_hud: bool,
     pub last_console: String,
+    /// Last LAN-discovered PlayStation host, stored as host-id:IPv4.
+    pub ps_last_host: String,
     pub last_profile: String,
     pub last_mode: PlayMode,
-    /// Which kind of console you play: "xbox", a plugin's id (e.g. "psnbridge"), or empty
-    /// when a plugin is installed and you haven't chosen yet.
+    /// Reserved platform selection retained for compatibility with saved settings.
     pub console_platform: String,
-    /// Account IDs that plugins need for pairing (e.g. a PSN account ID), by plugin id.
+    /// Reserved account settings retained for compatibility with saved settings.
     pub plugin_accounts: std::collections::BTreeMap<String, String>,
 }
 
@@ -75,6 +76,7 @@ impl Default for Settings {
             lang_en: false,
             show_hud: true,
             last_console: String::new(),
+            ps_last_host: String::new(),
             last_profile: "gta-v".into(),
             last_mode: PlayMode::Tv,
             console_platform: String::new(),

@@ -1,6 +1,6 @@
 {
   "target": "x86_64-pc-windows-msvc",
-  "cargoLockSha256": "2999d247de6ef69365489fd399ff5be60c949efab875e679c2c4e3a5b371aee6",
+  "cargoLockSha256": "aee332e603ea6c1c4c40bc2060ef607ff3e6c93953dc89edd759ef0fb30e36c2",
   "packages": [
     {
       "name": "accesskit",
