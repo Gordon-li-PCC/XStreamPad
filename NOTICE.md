@@ -13,3 +13,13 @@ The release logo was supplied by the maintainer for this release. It is not attr
 Current maintainer and release signer: **Gordon-li-PCC**. Project repository: `https://github.com/Gordon-li-PCC/XStreamPad`. Donation QR artwork was supplied by the maintainer for voluntary support and is not attributed to the upstream project. The release uses a self-signed Authenticode certificate; this does not establish public certificate-authority trust or change the upstream license.
 
 No personal account tokens, console identifiers, user profiles, signing certificates or private keys form part of this source release.
+
+## 2026-12-12 upstream attribution synchronization
+
+The upstream copyright and attribution notice was synchronized from
+thedarkcr0w/Xmouse commit 4faa9519609c7230d22b97f283e88f10a51e3ac0 (2026-12-10).
+The CC BY-NC-SA 4.0 legal text is unchanged. The earlier 2026-12-06
+byte-for-byte comparison above describes the license before this notice was
+added. Existing notices for project modifications, third-party code, fonts and
+resources are retained. Existing archived releases keep their original files.
+

@@ -205,9 +205,21 @@ cargo test --locked --release --lib native_receiver_maps_while_owner_ui_is_block
 
 XStreamPad 1.2.1c 的完整源码已公开在本仓库，供原作者及其他开发者审阅。后续计划建立 XMouse 的 Fork，通过独立分支整理适合上游的改进，再提交 PR，由作者审阅并决定是否合并；目前尚未创建或合并这些 PR。
 
-继承的应用代码继续保留 [CC BY-NC-SA 4.0 许可证](LICENSE)和原作者署名，第三方代码、字体及资源分别遵守各自的许可，详见 [第三方说明](THIRD_PARTY_NOTICES.md)。本次 README 更新不修改这些许可证。
+继承的应用代码继续保留 [CC BY-NC-SA 4.0 许可证](LICENSE)和原作者署名，第三方代码、字体及资源分别遵守各自的许可，详见 [第三方说明](THIRD_PARTY_NOTICES.md)。本次同步保留 CC BY-NC-SA 4.0 正文，并补充上游版权与署名说明。
 
 原项目地址：**[thedarkcr0w / Xmouse](https://github.com/thedarkcr0w/Xmouse)**
+
+## Copyright & Attribution
+
+Copyright © 2026 thedarkcr0w. All rights reserved subject to the [CC BY-NC-SA 4.0](LICENSE) license.
+
+Any publicly distributed fork, modification, or derivative of XMouse must provide appropriate credit to the original author.
+
+- **Original project:** XMouse
+- **Original author:** thedarkcr0w
+- **Original repository:** https://github.com/thedarkcr0w/Xmouse
+
+Attribution must be retained in a reasonable and accessible manner. Commercial use requires prior written permission from the copyright holder.
 
 ## 免责声明
 

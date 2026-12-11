@@ -39,3 +39,12 @@ CC BY-NC-SA 4.0 包含非商业限制，不属于 OSI 批准的开源许可证�
 - CC BY-NC-SA 4.0 摘要及正文入口：`https://creativecommons.org/licenses/by-nc-sa/4.0/`
 - Creative Commons FAQ 中的 “Can I apply a Creative Commons license to software?”：`https://creativecommons.org/faq/`
 - SignPath Foundation 项目资格：`https://signpath.org/terms`
+
+## 2026-12-12：同步上游新增版权与署名说明
+
+- 来源：thedarkcr0w/Xmouse 的提交 4faa9519609c7230d22b97f283e88f10a51e3ac0（2026-12-10）。
+- 当前 LICENSE 已保留作者新增的完整版权与署名说明，包括原项目 XMouse、作者 thedarkcr0w、原仓库地址，以及公开分发署名和商业使用书面许可说明。
+- CC BY-NC-SA 4.0 正文保持原样；上文 2026-12-06 的旧文件哈希属于历史核验记录，不代表补充署名说明后的当前文件哈希。
+- 保留现有项目修改说明与第三方许可证；未更改第三方核心的许可声明，也不据此声称许可证兼容性问题已解决。
+- 本次仅同步许可证及署名文档，正式版目录、运行代码、程序版本、标签及既有发行包保持原样。
+
