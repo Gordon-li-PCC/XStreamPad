@@ -1,40 +1,115 @@
-<p align="center"><img src="assets/branding/logo-256.png" width="104" alt="XStreamPad"></p>
-
 # XStreamPad · X流柄
 
-在 Windows 电脑上用键盘、鼠标和手柄玩 Xbox 或 PlayStation。你可以直接在电脑上看串流画面，也可以看电视或采集卡画面，让电脑负责输入。PlayStation 连接面向家庭局域网。
+**[下载 1.2.3b 正式版 · Windows x64](https://github.com/Gordon-li-PCC/XStreamPad/releases/download/v1.2.3b/XStreamPad-1.2.3b-windows-x64.zip)**　[发行说明](https://github.com/Gordon-li-PCC/XStreamPad/releases/tag/v1.2.3b)　[校验文件](https://github.com/Gordon-li-PCC/XStreamPad/releases/download/v1.2.3b/SHA256SUMS.txt)　[反馈问题](https://github.com/Gordon-li-PCC/XStreamPad/issues)
 
-**[下载 1.2.3b 正式版 · Windows x64](https://github.com/Gordon-li-PCC/XStreamPad/releases/download/v1.2.3b/XStreamPad-1.2.3b-windows-x64.zip)** · [更新说明](https://github.com/Gordon-li-PCC/XStreamPad/releases/tag/v1.2.3b) · [SHA-256](https://github.com/Gordon-li-PCC/XStreamPad/releases/download/v1.2.3b/SHA256SUMS.txt) · [反馈问题](https://github.com/Gordon-li-PCC/XStreamPad/issues)
+![X流柄 1.2.3b：把键盘和鼠标映射成手柄输入](docs/images/1.2.3b/cover.png)
 
-![专业电竞主题，首页可选择主机、控制方案和连接模式](docs/images/1.2.3b/esports.png)
+想用鼠标转动视角，开车时又习惯拿起手柄？X流柄把键鼠和接在电脑上的实体手柄合并到同一条串流控制通道。你可以在 Windows 上直接看串流，也可以坐在电视前玩，让电脑只负责控制。支持 Xbox 和家庭局域网内的 PlayStation，设置中可切换中英文。
 
-## 选择适合你的玩法
+**快速导航**　[连接主机](#connect) · [键鼠绑定](#mapping) · [手感与反馈](#feel) · [自动切层与提示](#overlay) · [性能实测](#timing) · [升级与卸载](#upgrade)
 
-| 使用场景 | 首页模式 | 操作方式 |
+<a id="connect"></a>
+
+## 从画面来源选择连接方式
+
+![串流直连、低延迟键鼠、Veyra 联动的使用场景](docs/images/1.2.3b/modes.png)
+
+1. **首次启动**：完整解压运行包，保留 `runtime`，双击 `XStreamPad.exe`。可从首页左下角重新打开「使用教程」或「新功能引导」。
+2. **选择平台**：Xbox 先在主机开启远程功能，再登录微软账户。PS4 / PS5 先开启远程游玩，在家庭局域网内完成配对。首次发现失败可手动填写主机内网 IP。设备配对码为 8 位，主机用户登录密码为 4 位。
+3. **选择主机**：从局域网列表选中目标。1.2.3b 的「选择并唤醒」可提前建立会话，此时仍停留在首页。点击 **Play** 可复用已建立的连接。需要释放主机时，点击「断开主机会话」。
+
+| 专业电竞 · 查看主机与会话状态 | 现代桌面 · 选择方案和画面输出 |
+| --- | --- |
+| ![专业电竞首页](docs/images/1.2.3b/esports.png) | ![现代桌面首页](docs/images/1.2.3b/desktop.png) |
+
+<details>
+<summary>查看 Xbox 与 PlayStation 主机端设置对照图</summary>
+
+![两台平台的远程功能、电源模式和局域网配对说明](docs/images/1.2.3b/setup.png)
+
+</details>
+
+**与 Veyra 一起用**：选择「Veyra 联动」时，在 Veyra 里连接主机，X流柄提供虚拟手柄输入。如果由 X流柄直接串流，可在「设置 → 更多设置」开启防抢占，减少 Veyra 重复发起连接导致的掉线。已建立的冲突连接仍可能需要手动关闭。
+
+<a id="mapping"></a>
+
+## 看着键盘改键，按游戏保存方案
+
+在「设置 → 按键绑定」里，切换「图示」和「列表」查看同一套绑定。图示会区分已绑定、空闲和软件快捷键。点击键帽或鼠标侧键，就能检查它对应的手柄动作。步行和载具图层可以分别编辑，例如同一个 W 键在步行时控制前进，上车后控制油门。
+
+![图形化按键绑定：键盘、鼠标侧键、滚轮和步行与载具图层](docs/images/1.2.3b/keys.png)
+
+**换游戏时不用重新绑一遍。** 在「按键绑定」下一栏打开「按键配置表」，左侧选择游戏，右侧可以新建、复制、导入、导出，或直接打开当前平台的配置目录。内置方案能恢复默认；建议先复制再改。Xbox 与 PlayStation 独立保存方案，切回平台时会记住上次选择。
+
+| 设置 · 主题与配置入口 | 按键配置表 · 选择和管理方案 |
+| --- | --- |
+| ![设置页，二维码已打码](docs/images/1.2.3b/settings.png) | ![按键配置表双栏布局](docs/images/1.2.3b/profiles.png) |
+
+| 默认键 | 功能 | 什么时候用 |
 | --- | --- | --- |
-| 在电脑上直接玩 | 串流直连 | 选择局域网主机和游戏方案，点击 Play，在电脑上接收画面和声音。 |
-| 用电视或采集卡看画面 | 低延迟键鼠 | 配合外部画面使用键鼠控制，按实际设备选择画面输出。 |
-| 已在使用 Veyra | Veyra 联动 | 在 Veyra 中连接主机，X流柄负责把键鼠操作映射为虚拟手柄输入。 |
+| `F8` | 启用或挂起键鼠映射 | 回到桌面操作，仍可保留电脑上的实体手柄输入 |
+| `F7` | 显示或隐藏键位表 | 在串流时临时查看当前图层的绑定 |
+| `F6` | 查找摇杆死区 | 鼠标小幅移动时视角没有响应 |
+| `F11` | 切换全屏 | 在窗口和全屏之间切换 |
 
-**首次使用**：完整解压 ZIP，保留 `runtime`，双击 `XStreamPad.exe`。按首页教程登录或配对设备。升级前先退出旧版并备份 `config`，可将该文件夹复制到新版本目录继续使用。
+四个软件快捷键都能在「按键绑定」顶部修改。和 Veyra 快捷键冲突时，先改其中一边。
 
-## 1.2.3b · 用户体验优化
+<a id="feel"></a>
 
-**从步行到驾驶。** 支持的 Xbox 和 PS5 方案可以尝试上下车自动切换图层。开启画面内键鼠提示后，电脑画面中识别到的手柄按钮会显示为当前绑定的键帽或鼠标图标。这两项功能处于实验阶段，可按游戏单独调整。
+## 鼠标手感与手柄反馈
 
-**让鼠标转向更平滑。** 在「设置 → 灵敏度」调整渐进转向、视角和瞄准灵敏度。也可以把 Xbox 或 PlayStation 手柄接到电脑上，与键鼠共用，按需开启手柄反馈。
+**转向太急**，先在「设置 → 灵敏度」试用默认开启的渐进转向，缓解快速移动时过早打满摇杆和反向拖尾。**小幅移动没反应**，优先校准死区，再分开调整视角与瞄准的横纵向灵敏度。游戏自身的摇杆转速上限仍然有效。
 
-**每个平台都有自己的方案。** 在「设置 → 按键绑定」下方打开「按键配置表」，左侧选择游戏，右侧复制、导入或导出配置。默认按 `F8` 启用或挂起映射，按 `F7` 查看键位表；与其他软件冲突时可自行改键。
+| 灵敏度 · 渐进转向、死区与微调 | 按一次即可 · 单独设置持续按住的动作 |
+| --- | --- |
+| ![鼠标灵敏度面板](docs/images/1.2.3b/mouse.png) | ![按一次启用，再按一次释放](docs/images/1.2.3b/pressonce.png) |
 
-![现代桌面主题，左侧可切换平台和手柄方案](docs/images/1.2.3b/desktop.png)
+**键鼠和手柄轮换使用**：将手柄接到电脑，在「画面与连接」里选择设备、启用共用串流和反馈。键鼠接管某根摇杆时优先采用映射方向，减少实体摇杆漂移的干扰。振动和扳机反馈取决于游戏、设备和连接方式。
 
-### 网络往返与本机输入
+<details>
+<summary>查看手柄测试页：不进入游戏也能检查按键和摇杆输出</summary>
 
-修复了 PlayStation 局域网直连时 RTT 不显示的问题。根据开发者反馈，**RTT 传输表现提升约 27%**，具体效果受设备和网络环境影响。RTT 反映主机链路的往返时间，不能直接换算为按键到画面的延迟。
+![本地手柄测试界面和扳机读数](docs/images/1.2.3b/test.png)
 
-下图单独测量电脑内部的输入交接。1000 Hz 本机模拟中，1 ms 内完成交接的比例由 **45.6% 提高至 82.8%**。对比的是优化前后的测试构建，未计入网络和游戏渲染。
+</details>
 
-![本机调度测试：1 ms 内完成输入交接的比例增加 37.2 个百分点](docs/images/1.2.3b/input-timing.png)
+<a id="overlay"></a>
+
+## 上车换图层，画面提示跟着换
+
+这两项是实验功能。打开「设置 → 画面与连接」，按游戏决定是否启用。
+
+- **上下车自动切层**：Xbox 结合 Y 键操作和振动反馈判断，PS5 结合 △ 和自适应扳机反馈判断。游戏没有提供对应反馈时可能识别不到，仍可手动切换。1.2.3b 的 PS4 和 Veyra 联动不支持自动切层。
+- **画面内键鼠图标**：把识别到的手柄提示换成当前图层的键帽或鼠标图标。可冻结画面、框选提示并单独校准移动图标。内置串流与 Veyra 采集画面可以分别校准。默认关闭，仅改变电脑画面，电视直出画面不变。
+
+![画面与连接：刷新频率、键鼠图标、自动切层与实体手柄反馈](docs/images/1.2.3b/picture.png)
+
+<a id="timing"></a>
+
+## 从按下按键到主机响应，时间花在哪里？
+
+![XSX 网络往返延迟降低约 27%，本机模拟交接达标率由 45.6% 提高到 82.8%](docs/images/1.2.3b/latency.png)
+
+**主机链路实测**：开发者使用千兆宽带（上行 50 Mbps）连接 Xbox Series X（XSX），测得链路往返延迟（RTT）降低约 27%。这是该设备与网络环境下的观察值。RTT 不包含游戏处理、解码和屏幕显示时间。Veyra 联动由外部程序持有会话，X流柄无法显示该链路的 RTT。
+
+**电脑本机模拟**：1000 Hz 输入下，1 ms 内完成发送交接的比例从 45.6% 上升至 82.8%，提高 **37.2 个百分点**。平均发送交接耗时从 0.733 ms 降至 0.246 ms。该测试比较调度调整前后的测试构建，不包含主机或网络。发送交接时间已包含本机处理时间，两者不应相加。
+
+<details>
+<summary>查看平均耗时、P95 和实际发送频率的完整对照</summary>
+
+![本机 1000 Hz 调度测试数据](docs/images/1.2.3b/input-timing.png)
+
+</details>
+
+<a id="upgrade"></a>
+
+## 升级与卸载
+
+退出旧版并备份 `config`，将新包解压到新目录。要沿用设置，在首次启动前复制备份的 `config`。只想分享键位时，请从「按键配置表」导出单个 JSON，避免分享包含登录信息的整个目录。
+
+运行包共 9 个文件，根目录只有主程序、`卸载Uninstall.exe` 和 `runtime`。启动后再生成 `config`。卸载时可分别勾选清除个人登录凭证和配置、清除运行库与驱动配置缓存。默认保留两项，系统共享驱动不会被卸载。
+
+界面示例取自 1.2.3b，功能页使用演示配置。公开配图中的账户、IP 和二维码已遮挡。
 
 ## 项目与版本
 
@@ -60,7 +135,8 @@ XStreamPad is a learning project derived from XMouse. It is publicly available a
 
 开发过程中，主要由我提出想法、功能需求和执行逻辑，使用 AI 工具辅助编写代码，再由我检查生成的代码并进行测试验证，同时持续学习和理解实现。已有自动测试不能替代真实主机和游戏场景验证，测试功能会如实标注验证范围。
 
-## 公开源码编译说明（1.2.1c）
+<details>
+<summary>公开源码编译说明（1.2.1c）</summary>
 
 
 以下步骤构建 1.2.1c 的 Rust 主程序。PS 功能还需要单独构建原生 DLL；本节说明两部分的构建要求。
@@ -99,25 +175,27 @@ cargo test --locked --release --lib native_receiver_maps_while_owner_ui_is_block
 
 其他被忽略的网络/环境测试不属于普通离线回归。无实际 Xbox 的自动测试使用模拟会话，不能代替真实串流和游戏测试。
 
+</details>
+
 ## 支持与反馈
 
 - **Discord**：https://discord.gg/YDK7jNjmV
-- **国内 QQ 群**：**376397536**（洛圣都旅游局），可扫描下方入群码。
+- **国内 QQ 群**：**376397536**（洛圣都旅游局），通过群号加入，展示图已打码。
 - **软件问题与功能建议**：https://github.com/Gordon-li-PCC/XStreamPad/issues
 
 反馈时请提供软件版本、电脑/电视模式、问题现象和复现步骤。更多说明见 [支持与反馈](docs/SUPPORT.md)。
 
-<img src="assets/support/qq-group.png" width="300" alt="QQ群 376397536 入群码">
+<img src="docs/images/1.2.3b/qq-group.png" width="300" alt="QQ群 376397536 入群码">
 
 ## 自愿赞助
 
-🙇‍感谢使用这款软件，如果软件实实在在的给你提供了帮助，自愿投喂🥰十分的感谢
+感谢每一位试用、反馈和支持开发的玩家。下方二维码已打码，实际入口位于软件设置页。
 
 赞助完全自愿，仅用于支持开发，不是购买授权，不解锁额外功能，也不改变软件的使用权限或授权权益。不赞助也可以免费使用全部已提供的功能。软件设置页中可点击二维码放大。
 
 | 微信支付 | 支付宝 |
 | --- | --- |
-| <img src="assets/support/wechat-qr.png" width="220" alt="微信支付赞助二维码"> | <img src="assets/support/alipay-qr.png" width="220" alt="支付宝赞助二维码"> |
+| <img src="docs/images/1.2.3b/wechat-qr.png" width="220" alt="微信支付赞助二维码"> | <img src="docs/images/1.2.3b/alipay-qr.png" width="220" alt="支付宝赞助二维码"> |
 
 
 ## 致谢原作者
@@ -151,3 +229,4 @@ Attribution must be retained in a reasonable and accessible manner. Commercial u
 ## 免责声明
 
 Xbox、PlayStation 和游戏名称属于各自权利人。本项目与 Microsoft、Sony 或游戏发行商无隶属或背书关系。
+
