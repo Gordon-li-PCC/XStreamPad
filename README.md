@@ -1,70 +1,54 @@
-<p align="center"><img src="assets/branding/logo-256.png" width="160" alt="XStreamPad logo"></p>
+<p align="center"><img src="assets/branding/logo-256.png" width="104" alt="XStreamPad"></p>
 
 # XStreamPad · X流柄
 
-**Xbox 串流 + 键鼠映射手柄**  
-全称：XBOX Streaming & Mapping Control Pad  
-Windows x64 · Xbox 串流 · 键鼠映射 · Veyra 联动 · 中英界面
+在 Windows 电脑上用键盘、鼠标和手柄玩 Xbox 或 PlayStation。你可以直接在电脑上看串流画面，也可以看电视或采集卡画面，让电脑负责输入。PlayStation 连接面向家庭局域网。
 
-**当前正式版：1.2.1c** · [下载 Windows x64 发行包](https://github.com/Gordon-li-PCC/XStreamPad/releases/download/v1.2.1c/XStreamPad-1.2.1c-windows-x64.zip) · [发行说明](https://github.com/Gordon-li-PCC/XStreamPad/releases/tag/v1.2.1c) · [下载完整源码](https://github.com/Gordon-li-PCC/XStreamPad/releases/download/v1.2.1c/XStreamPad-1.2.1c-source.zip)
+**[下载 1.2.3b 正式版 · Windows x64](https://github.com/Gordon-li-PCC/XStreamPad/releases/download/v1.2.3b/XStreamPad-1.2.3b-windows-x64.zip)** · [更新说明](https://github.com/Gordon-li-PCC/XStreamPad/releases/tag/v1.2.3b) · [SHA-256](https://github.com/Gordon-li-PCC/XStreamPad/releases/download/v1.2.3b/SHA256SUMS.txt) · [反馈问题](https://github.com/Gordon-li-PCC/XStreamPad/issues)
 
-维护者：**Gordon-li-PCC**  
-项目仓库：https://github.com/Gordon-li-PCC/XStreamPad  
-下载发行版：https://github.com/Gordon-li-PCC/XStreamPad/releases
+![专业电竞主题，首页可选择主机、控制方案和连接模式](docs/images/1.2.3b/esports.png)
 
-XStreamPad（中文名：X流柄）是一款面向 Windows 的 Xbox 串流与键鼠映射工具。它将键盘、鼠标操作转换为手柄输入，让你按照自己的习惯控制 Xbox：既可以在电脑上串流游玩，也可以用电视显示画面、由电脑负责键鼠控制。
+## 选择适合你的玩法
+
+| 使用场景 | 首页模式 | 操作方式 |
+| --- | --- | --- |
+| 在电脑上直接玩 | 串流直连 | 选择局域网主机和游戏方案，点击 Play，在电脑上接收画面和声音。 |
+| 用电视或采集卡看画面 | 低延迟键鼠 | 配合外部画面使用键鼠控制，按实际设备选择画面输出。 |
+| 已在使用 Veyra | Veyra 联动 | 在 Veyra 中连接主机，X流柄负责把键鼠操作映射为虚拟手柄输入。 |
+
+**首次使用**：完整解压 ZIP，保留 `runtime`，双击 `XStreamPad.exe`。按首页教程登录或配对设备。升级前先退出旧版并备份 `config`，可将该文件夹复制到新版本目录继续使用。
+
+## 1.2.3b · 用户体验优化
+
+**从步行到驾驶。** 支持的 Xbox 和 PS5 方案可以尝试上下车自动切换图层。开启画面内键鼠提示后，电脑画面中识别到的手柄按钮会显示为当前绑定的键帽或鼠标图标。这两项功能处于实验阶段，可按游戏单独调整。
+
+**让鼠标转向更平滑。** 在「设置 → 灵敏度」调整渐进转向、视角和瞄准灵敏度。也可以把 Xbox 或 PlayStation 手柄接到电脑上，与键鼠共用，按需开启手柄反馈。
+
+**每个平台都有自己的方案。** 在「设置 → 按键绑定」下方打开「按键配置表」，左侧选择游戏，右侧复制、导入或导出配置。默认按 `F8` 启用或挂起映射，按 `F7` 查看键位表；与其他软件冲突时可自行改键。
+
+![现代桌面主题，左侧可切换平台和手柄方案](docs/images/1.2.3b/desktop.png)
+
+### 网络往返与本机输入
+
+修复了 PlayStation 局域网直连时 RTT 不显示的问题。根据开发者反馈，**RTT 传输表现提升约 27%**，具体效果受设备和网络环境影响。RTT 反映主机链路的往返时间，不能直接换算为按键到画面的延迟。
+
+下图单独测量电脑内部的输入交接。1000 Hz 本机模拟中，1 ms 内完成交接的比例由 **45.6% 提高至 82.8%**。对比的是优化前后的测试构建，未计入网络和游戏渲染。
+
+![本机调度测试：1 ms 内完成输入交接的比例增加 37.2 个百分点](docs/images/1.2.3b/input-timing.png)
+
+## 项目与版本
+
+维护者：[Gordon-li-PCC](https://github.com/Gordon-li-PCC) · Windows x64 · 中文 / English
+
+1.2.3b 的程序请从 [Releases](https://github.com/Gordon-li-PCC/XStreamPad/releases/tag/v1.2.3b) 下载。仓库中公开的程序源码对应 [1.2.1c 完整源码](https://github.com/Gordon-li-PCC/XStreamPad/releases/download/v1.2.1c/XStreamPad-1.2.1c-source.zip)。GitHub 自动生成的标签归档不包含 1.2.3b 的完整构建源码。
+
+XStreamPad brings Xbox and PlayStation LAN streaming, keyboard and mouse mapping, and controller support to Windows. [Download the Windows x64 release](https://github.com/Gordon-li-PCC/XStreamPad/releases/tag/v1.2.3b). The published application source is for 1.2.1c, not the 1.2.3b binary.
 
 **项目基于 [thedarkcr0w / XMouse](https://github.com/thedarkcr0w/Xmouse) 衍生开发。感谢原作者分享成果，并支持我们继续学习和向上游贡献。**
 
 **公开、免费使用**：不出售软件，不设置付费功能或付费解锁。赞助完全自愿，仅用于支持开发，与软件功能、使用权限及授权权益无关。软件可在设置中切换中文和英文。
 
 XStreamPad is a learning project derived from XMouse. It is publicly available and free to use, with no paid features or unlocks. Donations are optional and grant no additional features or licensing rights. Chinese and English are available in Settings.
-
-## 版本与下载
-
-| 版本 | 状态与入口 |
-| --- | --- |
-| **1.2.1c 正式版 · 当前版本** | [发行页面](https://github.com/Gordon-li-PCC/XStreamPad/releases/tag/v1.2.1c) · [Windows x64 ZIP](https://github.com/Gordon-li-PCC/XStreamPad/releases/download/v1.2.1c/XStreamPad-1.2.1c-windows-x64.zip) · [SHA-256 校验文件](https://github.com/Gordon-li-PCC/XStreamPad/releases/download/v1.2.1c/SHA256SUMS.txt)；新增功能仍需测试，PS 功能尚无真实主机验证 |
-| **1.1.0 正式版 · 历史版本** | [发行页面](https://github.com/Gordon-li-PCC/XStreamPad/releases/tag/v1.1.0) · [Windows x64 ZIP](https://github.com/Gordon-li-PCC/XStreamPad/releases/download/v1.1.0/XStreamPad-1.1.0-windows-x64.zip) · [SHA-256 校验文件](https://github.com/Gordon-li-PCC/XStreamPad/releases/download/v1.1.0/SHA256SUMS.txt) |
-| **1.0.0 正式版 · 历史版本** | [查看历史发行版](https://github.com/Gordon-li-PCC/XStreamPad/releases/tag/v1.0.0) |
-| **Veyra 联动预发行版 · 历史测试包** | [查看全部发行版](https://github.com/Gordon-li-PCC/XStreamPad/releases)；相关功能已整理进后续正式版 |
-
-`main` 已更新为 **1.2.1c 完整源码**（Cargo 内部版本 `1.2.1-c`），包含主程序、原生 PS 桥接、实际使用的第三方核心及本地修改、构建脚本、测试、资源和许可证。源码同步以现有 1.2.1c 发行源码快照为准，不包含账号配置、主机配对数据、日志、签名私钥和本机编译缓存。
-
-完整源码可从 [XStreamPad-1.2.1c-source.zip](https://github.com/Gordon-li-PCC/XStreamPad/releases/download/v1.2.1c/XStreamPad-1.2.1c-source.zip) 下载，使用 [源码 SHA-256 校验文件](https://github.com/Gordon-li-PCC/XStreamPad/releases/download/v1.2.1c/SHA256SUMS-source.txt) 核对，也可查看当前 `main` 分支。`v1.1.0` 仍对应 1.1.0 正式版。现有 `v1.2.1c` 标签保留原发布时的提交，**该标签下 GitHub 自动生成的 Source code 归档仍不是新版完整源码**，请使用上方明确命名的源码包。
-
-1.1.0 包含 Veyra 联动、采集卡模式、内置互动教程及单实例运行。1.2.1c 增加新功能引导、映射鼠标隐藏、Veyra 自动前台修正及 PS 局域网串流测试入口。PS 测试目前限定家庭局域网、电脑画面模式及手动开机，尚未完成真实 PS4/PS5 的连接、画面、音频和输入验证。旧版下载包不会因首页更新而自动获得这些功能。
-
-下一版本计划评估并改造独立运行的 PS 组件；该改造尚未完成。当前 PS 集成涉及的许可兼容性仍需单独确认，原作者对本项目的支持不等于所有第三方授权问题已经解决。
-
-## 快速开始
-
-1. 从上方对应发行页面下载 Windows x64 ZIP，**完整解压**后运行 `XStreamPad.exe`。
-2. 按自己使用的画面来源选择控制方式：
-
-| 使用场景 | 连接方式 |
-| --- | --- |
-| 直接在电脑上看 Xbox 串流画面 | 使用 XStreamPad 的「串流直连」或「低延迟键鼠」，画面选择电脑模式 |
-| 电视或 HDMI 采集卡显示画面 | 使用直连控制，在电视模式下启用「采集卡模式」 |
-| 在 Veyra 中看 Xbox 串流画面 | 选择「Veyra 联动」，由 Veyra 建立串流连接 |
-
-3. 选择键位配置，连接主机或启动映射。按 **F8** 启用或挂起映射，挂起后可释放键鼠并操作桌面。
-
-Veyra 联动需要 **ViGEmBus 驱动**和软件目录中的 x64 `ViGEmClient.dll`。在 Veyra 中开启手柄、关闭其键鼠映射，并保持 Veyra 串流画面在前台；两款软件通常都以普通用户权限运行。详细步骤见 [Veyra 联动与采集卡说明](docs/VEYRA_AND_CAPTURE.zh-CN.md)。
-
-首次微软授权若未自动打开浏览器，可手动访问软件提示的授权网址并输入设备代码。请勿分享账号令牌或自己的 `config/`。
-
-升级前备份自己的配置，并从托盘正常退出旧版后再打开新版。1.1.0 使用自签名测试证书并带时间戳，Windows 仍可能显示发布者或信誉提示；详见 [签名说明](docs/SIGNING.zh-CN.md)。
-
-## 1.1.0 相比 1.0.0 更新了什么
-
-- **Veyra 联动**：将键鼠映射输出为本地虚拟 Xbox 手柄，由 Veyra 负责 Xbox 串流及手柄转发，避免两款软件各自建立串流会话时互相挤占。
-- **采集卡模式**：在电视模式中保留 XStreamPad 直连控制，使用电视或采集软件查看 HDMI 画面；本软件不解码、显示或播放远程串流音视频。
-- **内置互动教程**：首次打开自动显示；跳过或完成后记住状态，之后从首页**左下角「使用教程」**手动打开。支持离线查看，跳过登录也能打开。
-- **单实例运行**：同一 Windows 会话中，重复启动或启动其他文件夹中的新版副本，会唤回已有窗口；最小化到托盘后再次打开也不会新增主程序实例。
-- **版本信息统一为 1.1.0**：软件设置页及 Windows 文件版本保持一致。
-
-Veyra 联动和采集卡控制链路已在此前预发行版中提供；互动教程及本次单实例完善随 1.1.0 一并整理。更多操作说明和验证范围见 [1.1.0 更新说明](docs/RELEASE_NOTES_1.1.0.zh-CN.md)。
 
 ## 开发缘起
 
@@ -76,54 +60,8 @@ Veyra 联动和采集卡控制链路已在此前预发行版中提供；互动�
 
 开发过程中，主要由我提出想法、功能需求和执行逻辑，使用 AI 工具辅助编写代码，再由我检查生成的代码并进行测试验证，同时持续学习和理解实现。已有自动测试不能替代真实主机和游戏场景验证，测试功能会如实标注验证范围。
 
-## 软件介绍
+## 公开源码编译说明（1.2.1c）
 
-### 首页：选择主机，开始游玩
-
-在首页选择 Xbox 主机和键位方案，按需要切换“串流直连”或“低延迟键鼠”，再启动连接。新版还提供“Veyra 联动”和电视模式下的“采集卡模式”，首页左下角可重新打开使用教程。
-
-![XStreamPad 1.1.0 首页：Veyra 联动、采集卡模式及左下角使用教程入口](assets/screenshots/05-home-1.1.0-demo.png)
-
-*1.1.0 首页截图使用演示主机与方案数据，不表示已连接真实 Xbox 或游戏。其余串流与 Keys 截图展示原有功能。*
-
-### 互动教程：首次引导，需要时再打开
-
-1.1.0 将互动教程内置到软件中，首次启动自动出现。教程中的登录、按键反馈均为演示，不会登录真实账号或发送手柄输入；可以随时跳过，之后在首页左下角手动打开。
-
-![XStreamPad 1.1.0 内置中文互动教程首页](assets/screenshots/06-tutorial-1.1.0.png)
-
-### 串流与键位表：随时查看，随时切换
-
-游戏画面在独立窗口中显示，主控制页保留连接状态和常驻键位表。按 **F8** 可在启用映射与挂起映射之间切换；挂起后释放键鼠，方便回到桌面操作。按 **F7** 可显示或隐藏串流画面中的操作表，主控制页上的键位表仍可随时查看。
-
-![XStreamPad 串流画面与主控制页：F8 挂起映射、常驻键位表和 F7 操作表](assets/screenshots/02-streaming-and-keymap-redacted.png)
-
-### 映射反馈：看见每一次输入
-
-启用映射后，主控制页显示手柄按键反馈，方便检查键鼠输入是否触发了预期的手柄动作。右侧键位表同时列出基础按键、摇杆移动、慢走和组合键，便于边操作边核对。
-
-![XStreamPad 映射启用界面：手柄反馈与对应键位表](assets/screenshots/03-mapping-feedback-redacted.png)
-
-### Keys 配置：按自己的习惯绑定
-
-在可视化键盘和鼠标上选择按键，为它指定手柄动作；也可以查看当前图层中还没有绑定的手柄按键。支持鼠标侧键、滚轮、左右修饰键、手柄组合键，以及步行、载具等不同图层。
-
-配置文件支持加载、保存和新建。外部配置加载到软件时会复制到专用目录，后续在软件里修改绑定，不会覆盖原始文件。
-
-![XStreamPad Keys 配置页：键盘、鼠标、图层、配置管理与未绑定提示](assets/screenshots/04-keys.png)
-
-## 主要功能
-
-- **两种画面使用方式**：在电脑上串流游玩，或用电视显示画面、电脑发送键鼠控制。
-- **自定义键鼠映射**：支持左右修饰键、鼠标侧键和滚轮，也能用一个按键触发多个手柄按键，例如 `V → L3 + R3`。
-- **多图层布局**：为步行、载具等场景分别配置，支持按顺序切换或直接跳转到指定图层。
-- **慢走与线性油门**：慢走可选择作用于左摇杆或右摇杆并设置开度；线性油门可调整起始开度和渐变时长。
-- **分项灵敏度**：提供全局灵敏度，以及视角、瞄准各自的横向和纵向调整。
-- **键位提示与反馈**：Keys 未绑定提示、主控制页常驻键位表、F7 操作表和手柄按键反馈。
-- **独立输入处理**：键鼠采集与发送脱离界面刷新，减少界面操作对控制响应的影响。
-- **配置与界面**：支持独立配置文件、中英文切换，以及跳过登录后的受限浏览。
-
-## 编译（Windows x64）
 
 以下步骤构建 1.2.1c 的 Rust 主程序。PS 功能还需要单独构建原生 DLL；本节说明两部分的构建要求。
 
@@ -181,19 +119,6 @@ cargo test --locked --release --lib native_receiver_maps_while_owner_ui_is_block
 | --- | --- |
 | <img src="assets/support/wechat-qr.png" width="220" alt="微信支付赞助二维码"> | <img src="assets/support/alipay-qr.png" width="220" alt="支付宝赞助二维码"> |
 
-## 项目结构
-
-| 路径 | 用途 |
-| --- | --- |
-| `src/` | 主程序和运行时逻辑 |
-| `tests/` | 键位、灵敏度、图层、慢走等回归 |
-| `examples/` | 方案导出、串流诊断、本地虚拟手柄检查 |
-| `assets/` | 字体、手柄轮廓、品牌图片和 Windows 清单 |
-| `tools/` | 编译打包、签名和许可收集脚本 |
-| `licenses/` | 锁定依赖的许可证及清单 |
-| `docs/` | 使用、签名和第三方许可说明 |
-
-请勿提交个人 `config/`、`xbox-tokens.json`、日志、证书私钥或本机打包输出。`.gitignore` 已排除这些内容。
 
 ## 致谢原作者
 
@@ -203,7 +128,8 @@ cargo test --locked --release --lib native_receiver_maps_while_owner_ui_is_block
 
 2026 年 12 月 10 日，原作者在 [XMouse #5 的公开回复](https://github.com/thedarkcr0w/Xmouse/issues/5#issuecomment-7571387416)中回应了我们的许可与衍生项目沟通，表达了让所有人免费使用的初衷，并欢迎我们通过 Pull Request 提交代码、翻译和功能改进。非常感谢他的理解与支持。
 
-XStreamPad 1.2.1c 的完整源码已公开在本仓库，供原作者及其他开发者审阅。后续计划建立 XMouse 的 Fork，通过独立分支整理适合上游的改进，再提交 PR，由作者审阅并决定是否合并；目前尚未创建或合并这些 PR。
+[XMouse 贡献分支](https://github.com/Gordon-li-PCC/Xmouse_upstream/tree/feature/chinese-localization) 用于整理可供上游审阅的改进。
+
 
 继承的应用代码继续保留 [CC BY-NC-SA 4.0 许可证](LICENSE)和原作者署名，第三方代码、字体及资源分别遵守各自的许可，详见 [第三方说明](THIRD_PARTY_NOTICES.md)。本次同步保留 CC BY-NC-SA 4.0 正文，并补充上游版权与署名说明。
 
@@ -221,6 +147,7 @@ Any publicly distributed fork, modification, or derivative of XMouse must provid
 
 Attribution must be retained in a reasonable and accessible manner. Commercial use requires prior written permission from the copyright holder.
 
+
 ## 免责声明
 
-Xbox 和游戏名称属于各自权利人。本项目与 Microsoft、Xbox 或游戏发行商无隶属或背书关系。
+Xbox、PlayStation 和游戏名称属于各自权利人。本项目与 Microsoft、Sony 或游戏发行商无隶属或背书关系。
